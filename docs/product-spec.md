@@ -1,0 +1,210 @@
+# Desktop Reminder 产品规格
+
+## 1. 产品概述
+
+Desktop Reminder 是一个运行在 Windows 11 桌面上的轻量提醒控件。它通过分组 Checklist 显示用户主动维护的提醒，帮助用户在查看桌面时看到尚未完成的事项。
+
+它不是完整的任务管理系统。产品重点是友好、轻量、可控，并与用户现有的 Notepad++ 编辑习惯协作。
+
+## 2. 核心使用场景
+
+1. 用户手动启动应用。
+2. 提醒卡片显示在桌面右下角，不占用 Taskbar。
+3. 打开 VS Code、SAP GUI 或浏览器后，普通应用窗口能够覆盖提醒卡片。
+4. 用户返回桌面时可以看到提醒卡片。
+5. 用户点击 Checkbox 完成事项，事项立即从 Active view 消失。
+6. 用户可以切换到 Completed view，查看和恢复已完成事项。
+7. 用户使用 Notepad++ 编辑 `reminders.md`，保存后手动执行 `Reload reminders`。
+8. 不再需要该控件时，用户通过卡片或 Tray 右键菜单执行 `Exit`。
+
+## 3. 功能需求
+
+### 3.1 窗口与桌面行为
+
+- 主窗口为无系统标题栏的半透明圆角卡片。
+- 不设置 Always on Top。
+- 不在 Taskbar 显示应用窗口。
+- 尽量不出现在 `Alt + Tab` 中。
+- 程序运行期间提醒卡片始终显示，不提供 Hide / Show 功能。
+- Notification Area 中保留一个 Tray icon，通常可由 Windows 收纳到 `Show hidden icons`。
+- Tray icon 的目的只是提供后台入口并避免 Taskbar 图标，不用于最小化或隐藏卡片。
+- 第一版只支持单显示器。
+- 第一次运行时显示在主屏幕右下角，并保留可配置边距。
+
+### 3.2 移动和缩放
+
+- 卡片可拖动。
+- 卡片可通过边缘和四角缩放。
+- 背景、分组标题及项目间空白区域可以拖动窗口。
+- Checkbox 和提醒文字区域不可用于拖动。
+- 用户可选择和复制提醒文字。
+- 保存上次窗口的 `x`、`y`、`width`、`height`。
+- 下次启动恢复上次位置与尺寸。
+- 如果状态不存在、无效或窗口完全不可见，则回退到默认尺寸和主屏幕右下角。
+- 内容超出高度时使用 Chromium 默认垂直滚动条；不使用水平滚动条。
+
+### 3.3 提醒内容格式
+
+`reminders.md` 是提醒内容和完成状态的唯一数据源。
+
+仅支持以下最小格式：
+
+```markdown
+## 英语
+
+- [ ] 每天至少学习 5 个新词
+- [x] 完成今日复习
+
+## 工作
+
+- [ ] 先完成可运行版本
+```
+
+解析规则：
+
+- `## ` 开头的二级标题表示分组；
+- `- [ ] ` 表示未完成事项；
+- `- [x] ` 和 `- [X] ` 表示已完成事项；
+- 空行忽略；
+- 其他内容不显示；
+- 应保留不支持的原始内容，不得在切换 Checkbox 时主动删除或重排；
+- 某个分组在当前视图没有事项时，不显示该分组标题。
+
+### 3.4 Active view
+
+- 每次启动默认进入 Active view。
+- 仅显示未完成事项。
+- 只有 Checkbox 可点击，点击文字不切换状态。
+- 点击 Checkbox 后：
+  1. 将对应 Markdown 行从 `- [ ]` 改为 `- [x]`；
+  2. 以 UTF-8 保存文件；
+  3. 写入成功后立即从当前视图隐藏事项。
+
+### 3.5 Completed view
+
+- 通过右键菜单 `Show completed items` 进入。
+- 当前卡片仅显示已完成事项。
+- 菜单项变为 `Show active items`。
+- 点击已完成事项的 Checkbox 后：
+  1. 将 `- [x]` 或 `- [X]` 改为 `- [ ]`；
+  2. 保存文件；
+  3. 事项立即从 Completed view 消失。
+- 不记住退出前的视图。每次启动仍进入 Active view。
+
+### 3.6 空状态
+
+当当前视图没有可显示事项时，显示友好空状态，而不是空白卡片或自动隐藏窗口。
+
+默认 Active view 文案示例：
+
+```text
+✓ All done
+今天的提醒都完成了
+```
+
+文案及样式应可通过 `settings.json` 配置。
+
+### 3.7 内容编辑与重新加载
+
+- 右键菜单 `Edit reminders` 使用 Notepad++ 打开 `reminders.md`。
+- Notepad++ executable 路径由 `settings.json` 明确配置。
+- 不自动搜索 Notepad++。
+- 不使用系统默认 Markdown 编辑器作为 fallback。
+- 不开发应用内编辑器。
+- 不监听文件变更。
+- 用户保存文件后，通过 `Reload reminders` 手动刷新卡片。
+- Checkbox 操作写入成功后立即刷新，不需要手动 Reload。
+
+### 3.8 外观配置
+
+全部主动配置集中在 `settings.json`，不开发 Settings UI。
+
+至少支持：
+
+- 默认窗口尺寸、最小尺寸；
+- 初始位置和屏幕边距；
+- 背景颜色、透明度、圆角、外边距；
+- 分组字体、字号、字重和颜色；
+- 事项字体、字号和颜色；
+- 分组间距、事项间距、Checkbox 与文字间距；
+- Checkbox 尺寸、强调色和 Hover 色；
+- 空状态文案及样式；
+- Notepad++ command 路径。
+
+Checkbox 的结构和勾选图形由程序固定，不建设通用主题引擎。
+
+修改 `settings.json` 后，通过 `Reload settings` 手动应用。
+
+### 3.9 右键菜单
+
+卡片任意区域右键均打开应用菜单，同时禁用浏览器默认菜单。
+
+卡片与 Tray 使用相同核心菜单：
+
+```text
+Edit reminders
+Show completed items / Show active items
+Reload reminders
+Reload settings
+Exit
+```
+
+Tray icon 单击不执行操作。
+
+### 3.10 启动、单实例与退出
+
+- 只允许一个应用实例。
+- 第二次启动不得创建第二个窗口或 Tray icon。
+- 第二实例尝试启动时，使现有窗口回到可见位置。
+- 开发和诊断使用 `npm start`。
+- 日常使用通过无持续 Terminal 的静默启动器启动。
+- 第一版不打包，不生成安装程序或独立 EXE。
+- 只有 `Exit` 真正结束应用。
+- 退出时保存窗口状态、移除 Tray icon 并结束 Electron 进程。
+
+## 4. 错误处理
+
+采用最简单的日志与回退策略：
+
+- 不弹出错误 message box；
+- 错误通过 `console.error()` 输出，使用 `npm start` 时可在 Terminal 查看；
+- `settings.json` 无效时记录错误并使用内置默认值；
+- `state.json` 无效时记录错误并使用默认位置与尺寸；
+- `reminders.md` 无法读取或无有效内容时记录错误并显示空状态；
+- 不支持的 Markdown 行忽略；
+- Checkbox 写入失败时记录错误，并重新读取磁盘内容，不能让 UI 假装写入成功；
+- Notepad++ 路径无效时记录错误且不执行操作；
+- 非致命错误不应导致应用退出。
+
+## 5. v1 Non-goals
+
+第一版明确不实现：
+
+- Always on Top；
+- 真正嵌入 Windows WorkerW 桌面层；
+- Hide / Show Reminder；
+- 自动刷新文件；
+- 文件锁、冲突检测和自动合并；
+- 每日、每周或定时自动重置；
+- 多显示器适配；
+- 应用内编辑器；
+- 完整 Markdown parser；
+- 普通段落、链接、粗体、嵌套列表等 Markdown 展示；
+- 自定义滚动条；
+- React、Vue、TypeScript 或数据库；
+- 打包、安装、自动启动和自动升级；
+- Electron UI 自动化测试。
+
+## 6. 产品级完成标准
+
+- 用户能以静默方式启动应用，且不保留 Terminal；
+- Taskbar 不显示 Desktop Reminder 窗口；
+- Tray icon 存在；
+- 提醒卡片持续显示在桌面且不置顶；
+- Active / Completed view、Checkbox 和 Markdown 写入正确；
+- Notepad++ 编辑与手动 Reload 可用；
+- 位置、尺寸和外观配置可以保存与恢复；
+- 单实例和 Exit 行为正确；
+- 自动测试通过；
+- 手工验收清单全部完成；
+- README、Architecture、Decisions 和迭代文档与实现一致。

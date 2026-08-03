@@ -1,0 +1,339 @@
+# Desktop Reminder 手工验收清单
+
+> 自动测试不替代本清单。本清单主要验证 Electron 与 Windows 11 集成行为。
+
+## 1. 环境准备
+
+- 已执行 `npm install`；
+- `settings.json` 中 Notepad++ 路径有效；
+- `reminders.md` 包含至少两个分组、未完成与已完成事项；
+- 应用尚未运行。
+
+## 2. 启动与单实例
+
+### AT-01：开发启动
+
+**Steps**
+
+1. 在项目目录执行 `npm start`。
+
+**Expected**
+
+- Terminal 保持打开并可显示日志；
+- 只出现一个提醒卡片；
+- Notification Area 出现一个 Tray icon。
+
+### AT-02：静默启动
+
+**Steps**
+
+1. 退出应用。
+2. 双击 `Start Desktop Reminder.vbs`。
+
+**Expected**
+
+- 不存在持续显示的 Terminal / PowerShell / Command Prompt 窗口；
+- 提醒卡片正常显示；
+- Tray icon 正常显示；
+- Taskbar 无 Desktop Reminder 窗口。
+
+### AT-03：单实例
+
+**Steps**
+
+1. 应用运行时再次执行静默启动器或 `npm start`。
+
+**Expected**
+
+- 不创建第二个卡片；
+- 不创建第二个 Tray icon；
+- 现有卡片处于可见区域。
+
+## 3. Windows 窗口行为
+
+### AT-04：Taskbar 与 Tray
+
+**Expected**
+
+- Taskbar 无应用窗口；
+- Notification Area 或 `Show hidden icons` 中有 Tray icon。
+
+### AT-05：普通窗口覆盖
+
+**Steps**
+
+1. 打开并最大化 VS Code 或浏览器。
+
+**Expected**
+
+- 普通应用覆盖提醒卡片；
+- 卡片不置顶。
+
+### AT-06：返回桌面
+
+**Steps**
+
+1. 按 `Win + D`。
+
+**Expected**
+
+- 可以在桌面看到提醒卡片。
+
+### AT-07：Alt + Tab
+
+**Steps**
+
+1. 按 `Alt + Tab`。
+
+**Expected**
+
+- 提醒卡片尽量不出现在切换列表。
+
+> 如果 AT-04、AT-06 与 AT-07 在目标 Electron/Windows 组合下存在不可同时满足的限制，停止收尾并提交设计偏差报告，不得静默接受。
+
+## 4. 位置、尺寸与焦点
+
+### AT-08：首次位置
+
+**Steps**
+
+1. 退出应用并临时移走 `state.json`。
+2. 重新启动。
+
+**Expected**
+
+- 使用默认尺寸；
+- 出现在主显示器右下角；
+- 与屏幕和 Taskbar 保持配置边距。
+
+### AT-09：拖动与缩放
+
+**Steps**
+
+1. 从卡片背景、分组标题或空白区域拖动。
+2. 从边缘与四角缩放。
+3. 尝试从 Checkbox 和文字区域拖动。
+
+**Expected**
+
+- 非交互区域可拖动；
+- 边缘与四角可缩放；
+- Checkbox 和文字区域不拖动窗口；
+- 文字可选择和复制。
+
+### AT-10：状态恢复
+
+**Steps**
+
+1. 移动并缩放窗口。
+2. 执行 Exit。
+3. 重新启动。
+
+**Expected**
+
+- 恢复上次位置与尺寸。
+
+### AT-11：无效 state
+
+**Steps**
+
+1. 将 `state.json` 改为无效 JSON。
+2. 使用 `npm start` 启动。
+
+**Expected**
+
+- 应用不崩溃；
+- Terminal 有错误日志；
+- 回退到默认尺寸和右下角。
+
+## 5. Active view
+
+### AT-12：默认视图
+
+**Expected**
+
+- 每次启动只显示 `- [ ]` 项；
+- 当前无事项的分组标题不显示。
+
+### AT-13：完成事项
+
+**Steps**
+
+1. 点击一条未完成事项的 Checkbox。
+
+**Expected**
+
+- 事项立即从 Active view 消失；
+- `reminders.md` 对应行变为 `- [x]`；
+- 其他行、未知 Markdown 和顺序不变。
+
+### AT-14：文字点击
+
+**Steps**
+
+1. 点击提醒文字而不是 Checkbox。
+
+**Expected**
+
+- 状态不变化；
+- 可以选择文字。
+
+## 6. Completed view
+
+### AT-15：切换视图
+
+**Steps**
+
+1. 在卡片任意位置右键。
+2. 选择 `Show completed items`。
+
+**Expected**
+
+- 只显示完成事项；
+- 菜单项变为 `Show active items`。
+
+### AT-16：恢复事项
+
+**Steps**
+
+1. 在 Completed view 取消一条事项的 Checkbox。
+
+**Expected**
+
+- 事项立即从 Completed view 消失；
+- Markdown 变为 `- [ ]`；
+- 返回 Active view 后可见。
+
+### AT-17：启动不记忆 Completed view
+
+**Steps**
+
+1. 在 Completed view 执行 Exit。
+2. 重新启动。
+
+**Expected**
+
+- 启动后进入 Active view。
+
+## 7. 编辑与 Reload
+
+### AT-18：打开 Notepad++
+
+**Steps**
+
+1. 选择 `Edit reminders`。
+
+**Expected**
+
+- Notepad++ 打开正确的 `data/reminders.md`。
+
+### AT-19：手动 Reload reminders
+
+**Steps**
+
+1. 在 Notepad++ 修改并保存提醒。
+2. 观察卡片尚未自动变化。
+3. 选择 `Reload reminders`。
+
+**Expected**
+
+- 保存后不自动刷新；
+- 手动 Reload 后显示最新内容。
+
+### AT-20：无效 Notepad++ 路径
+
+**Steps**
+
+1. 将 editor command 改为无效路径并 Reload settings。
+2. 选择 `Edit reminders`。
+
+**Expected**
+
+- 应用不崩溃；
+- 不启动其他编辑器；
+- 使用 `npm start` 时可以看到错误日志。
+
+## 8. Settings
+
+### AT-21：Reload settings
+
+**Steps**
+
+1. 修改字体、字号、颜色、圆角、透明度或间距。
+2. 选择 `Reload settings`。
+
+**Expected**
+
+- 新配置立即应用；
+- 不需要重启应用。
+
+### AT-22：无效 settings
+
+**Steps**
+
+1. 将 `settings.json` 改为无效 JSON。
+2. 选择 `Reload settings`。
+
+**Expected**
+
+- 应用不退出；
+- 使用内置默认配置；
+- Terminal 中有错误日志。
+
+## 9. 内容布局与空状态
+
+### AT-23：长文本
+
+**Expected**
+
+- 长提醒自动换行；
+- Checkbox 与第一行顶部对齐；
+- 不出现水平滚动条。
+
+### AT-24：内容滚动
+
+**Expected**
+
+- 内容超过窗口高度时出现 Chromium 默认垂直滚动条。
+
+### AT-25：空状态
+
+**Steps**
+
+1. 使当前视图没有事项。
+
+**Expected**
+
+- 显示配置的友好空状态；
+- 卡片不隐藏。
+
+## 10. 菜单与退出
+
+### AT-26：全卡片右键
+
+**Expected**
+
+- 背景、标题、文字、Checkbox 和空白区域右键均打开应用菜单；
+- 不出现浏览器默认菜单；
+- 右键 Checkbox 不切换状态。
+
+### AT-27：Tray 菜单
+
+**Expected**
+
+- Tray 右键菜单与卡片核心菜单一致；
+- 单击 Tray icon 无动作；
+- 不存在 Hide / Show。
+
+### AT-28：Exit
+
+**Steps**
+
+1. 从卡片或 Tray 选择 `Exit`。
+
+**Expected**
+
+- 卡片关闭；
+- Tray icon 消失；
+- Electron 进程终止；
+- 窗口状态已保存。

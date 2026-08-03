@@ -1,0 +1,222 @@
+# Desktop Reminder 设计决策记录
+
+## D-001：采用 Electron + Vanilla JavaScript
+
+**Status:** Accepted
+
+### Context
+
+项目需要无边框桌面卡片、Tray、透明与圆角样式、Checkbox 和 Windows 窗口控制。环境已确认 Node.js、npm 与 Electron 可用，WPF、Python/Tkinter 也可用。
+
+### Decision
+
+采用 Electron + CommonJS + Vanilla HTML/CSS/JavaScript，不使用 React、Vue、TypeScript 或 Java。
+
+### Alternatives considered
+
+- PowerShell + WPF；
+- C# + WPF；
+- Python + Tkinter；
+- JavaFX。
+
+### Consequences
+
+获得更直接的 UI、CSS 和 Tray 实现能力，但接受比 WPF/Tkinter 更高的内存占用、较大的依赖目录和未来打包体积。
+
+### Revisit when
+
+Electron 的启动时间、内存、CPU、安全升级或分发成本成为实际问题时，重新评估 C# + WPF。
+
+---
+
+## D-002：功能简单，但采用正式基础架构
+
+**Status:** Accepted
+
+### Decision
+
+v1 功能保持克制，但采用职责清晰、核心逻辑可测试且支持演进的模块结构。不得以“小工具”为理由写成单文件一次性脚本。
+
+### Consequences
+
+初始文件数量和设计工作略多，但后续迭代的修改边界更清楚。
+
+---
+
+## D-003：使用 Markdown Checklist 作为唯一内容数据源
+
+**Status:** Accepted
+
+### Decision
+
+`reminders.md` 同时保存提醒内容与完成状态。只支持：
+
+```text
+## Group
+- [ ] Active item
+- [x] Completed item
+```
+
+不使用数据库、稳定 ID 文件或单独的完成状态存储。
+
+### Consequences
+
+文件可读、可手工编辑，模型简单。v1 不处理并发编辑与内容冲突。
+
+### Revisit when
+
+需要自动重置、跨文件关系、并发编辑、复杂排序或元数据时。
+
+---
+
+## D-004：使用 Notepad++ 外部编辑，不开发应用内编辑器
+
+**Status:** Accepted
+
+### Context
+
+Electron 中原始 Markdown 编辑器实现成本不高，但用户已有 Notepad++，当前产品不需要重复建设编辑能力。
+
+### Decision
+
+`Edit reminders` 读取 `settings.json` 中明确配置的 Notepad++ executable 路径并打开 `reminders.md`。
+
+### Consequences
+
+减少编辑 UI、保存状态、Undo/Redo 和输入处理代码；应用依赖本机 Notepad++ 路径配置。
+
+### Revisit when
+
+外部编辑流程成为明显摩擦，或需要结构化编辑与即时预览时。
+
+---
+
+## D-005：手动 Reload，不监听文件变化
+
+**Status:** Accepted
+
+### Decision
+
+修改 `reminders.md` 或 `settings.json` 后，用户通过右键菜单手动执行 Reload。
+
+### Consequences
+
+行为明确，避免 watcher、防抖与临时无效文件状态。用户多一步操作。
+
+### Revisit when
+
+手动 Reload 被实际证明为高频摩擦时。
+
+---
+
+## D-006：Tray 仅作为后台入口，不实现 Hide / Show
+
+**Status:** Accepted
+
+### Decision
+
+应用运行期间卡片始终显示在桌面。Tray icon 用于避免 Taskbar 图标并提供右键菜单。单击 Tray 无动作，不提供 Hide / Show。
+
+### Consequences
+
+交互与真实使用方式一致，减少无价值状态管理。
+
+---
+
+## D-007：源码项目运行，v1 不打包
+
+**Status:** Accepted
+
+### Decision
+
+开发与诊断使用 `npm start`；日常使用通过静默启动器启动，不生成安装程序或独立 EXE。
+
+### Consequences
+
+部署与开发路径简单，便于 Copilot CLI 修改和排错。应用依赖项目目录、`node_modules` 和当前 Node.js 环境。
+
+### Revisit when
+
+需要分发给其他用户、脱离开发环境运行或统一升级时。
+
+### Technical debt
+
+这是有意识接受的交付技术债。偿还方向是评估 Electron Forge，并先确定可编辑数据目录与升级策略。
+
+---
+
+## D-008：单显示器支持
+
+**Status:** Accepted
+
+### Decision
+
+v1 只处理主显示器，保存简单的 `x`、`y`、`width`、`height`。
+
+### Consequences
+
+实现简单。显示器环境变化仅保证回退到主显示器可见区域。
+
+### Revisit when
+
+用户实际在多显示器环境中使用，并出现恢复位置需求时。
+
+---
+
+## D-009：配置文件代替 Settings UI
+
+**Status:** Accepted
+
+### Decision
+
+视觉与行为参数集中在 `settings.json`。程序不提供图形化设置窗口。
+
+### Consequences
+
+适合具备程序知识的用户，降低 UI 复杂度，同时保留强配置能力。
+
+---
+
+## D-010：核心逻辑自动测试，系统体验手工验收
+
+**Status:** Accepted
+
+### Decision
+
+使用 Node.js 内置 `node:test` 和 `assert` 测试 parser、状态切换、配置合并和窗口边界等纯逻辑。Tray、Taskbar、无边框窗口、静默启动等通过手工验收。
+
+### Consequences
+
+保护高回归风险逻辑，不为 Windows UI 自动化引入过重工具。
+
+---
+
+## D-011：错误通过 Terminal 日志诊断
+
+**Status:** Accepted
+
+### Decision
+
+非致命错误使用 `console.error()`，不弹出 message box。存在问题时通过 `npm start` 观察 Terminal。
+
+### Consequences
+
+日常界面安静，诊断方式符合用户技术能力。静默启动模式不会直接展示日志。
+
+### Revisit when
+
+需要面向非技术用户分发时。
+
+---
+
+## D-012：AI 决策权限分级
+
+**Status:** Accepted
+
+### Decision
+
+- Level 1：低影响实现细节可自主处理；
+- Level 2：中等设计调整需先说明并等待决定；
+- Level 3：架构、依赖、范围、安全、数据格式等高影响变化必须停止实施。
+
+无法判断时按更高等级处理。

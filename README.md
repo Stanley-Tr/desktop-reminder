@@ -1,0 +1,124 @@
+# Desktop Reminder
+
+A lightweight Windows 11 desktop reminder card built with Electron and Vanilla JavaScript.
+
+> This README is the operational entry point. Product behavior and architecture are specified under `docs/`.
+
+## Status
+
+Design package prepared for iteration `v0.1-foundation`. Implementation is expected to be completed by Copilot CLI according to `AGENTS.md` and `docs/iterations/v0.1-foundation.md`.
+
+## Environment
+
+Validated development environment:
+
+```text
+Windows 11
+Node.js 24.x
+npm 11.x
+Electron 43.x
+Notepad++
+```
+
+## Install
+
+```powershell
+npm install
+```
+
+## Development Run
+
+```powershell
+npm start
+```
+
+Use this mode when diagnosing problems because `console.log()` and `console.error()` are visible in the Terminal.
+
+## Daily Run
+
+After implementation, double-click:
+
+```text
+Start Desktop Reminder.vbs
+```
+
+Expected result:
+
+- no persistent Terminal window;
+- no Desktop Reminder window on the Taskbar;
+- one Tray icon in the Notification Area;
+- the reminder card remains visible on the desktop while the application is running.
+
+## Reminder Format
+
+Edit `data/reminders.md` with Notepad++:
+
+```markdown
+## 英语
+
+- [ ] 每天至少学习 5 个新词
+- [x] 完成今日复习
+
+## 工作
+
+- [ ] 先完成可运行版本
+```
+
+Only the following are supported in v0.1:
+
+- `## ` group headings;
+- `- [ ] ` active items;
+- `- [x] ` and `- [X] ` completed items.
+
+After saving the file, use `Reload reminders` from the card or Tray context menu.
+
+## Configuration
+
+Edit `data/settings.json` to configure:
+
+- default and minimum window size;
+- initial bottom-right position and screen margin;
+- background color, opacity, corner radius, and padding;
+- group and item typography;
+- spacing;
+- basic Checkbox appearance;
+- empty-state text;
+- the Notepad++ executable path.
+
+After saving, use `Reload settings`.
+
+`data/state.json` is updated automatically and stores only the last window position and size. It can be deleted to restore defaults.
+
+## Tests
+
+```powershell
+npm test
+```
+
+Core logic is tested automatically. Windows and Electron integration must be checked using:
+
+```text
+docs/acceptance-test.md
+```
+
+## Troubleshooting
+
+If silent launch does not behave as expected:
+
+1. Exit the application from the card or Tray context menu.
+2. Open a Terminal in the project directory.
+3. Run `npm start`.
+4. Reproduce the problem.
+5. Read the Terminal error output.
+
+The application intentionally does not show error message boxes in v0.1.
+
+## Documentation Map
+
+- `AGENTS.md`: permanent instructions for Copilot CLI and other coding agents;
+- `docs/product-spec.md`: user-visible behavior and v1 Non-goals;
+- `docs/architecture.md`: modules, boundaries, data flow, IPC, and tests;
+- `docs/decisions.md`: important choices and revisit conditions;
+- `docs/acceptance-test.md`: manual Windows acceptance checklist;
+- `docs/iterations/v0.1-foundation.md`: current implementation task;
+- `principles/software-design-principles.md`: reusable personal design principles, independent of this product.
