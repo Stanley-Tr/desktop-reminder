@@ -37,5 +37,8 @@
   },
   "editor": {
     "command": "C:\\Program Files (x86)\\Notepad++\\notepad++.exe"
+  },
+  "shortcut": {
+    "show": "CommandOrControl+Alt+R"
   }
 }
