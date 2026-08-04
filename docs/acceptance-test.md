@@ -21,7 +21,7 @@
 
 - Terminal 保持打开并可显示日志；
 - 只出现一个提醒卡片；
-- Notification Area 出现一个 Tray icon。
+- 配置的全局快捷键可恢复已隐藏或最小化的卡片。
 
 ### AT-02：静默启动
 
@@ -34,7 +34,6 @@
 
 - 不存在持续显示的 Terminal / PowerShell / Command Prompt 窗口；
 - 提醒卡片正常显示；
-- Tray icon 正常显示；
 - Taskbar 无 Desktop Reminder 窗口。
 
 ### AT-03：单实例
@@ -51,12 +50,13 @@
 
 ## 3. Windows 窗口行为
 
-### AT-04：Taskbar 与 Tray
+### AT-04：Taskbar 与全局显示快捷键
 
 **Expected**
 
 - Taskbar 无应用窗口；
-- Notification Area 或 `Show hidden icons` 中有 Tray icon。
+- 将卡片最小化或通过 `Win + D` 使其不可见后，按配置的快捷键；
+- 卡片恢复、显示并获得焦点；卡片已显示时，按快捷键不改变窗口状态。
 
 ### AT-05：普通窗口覆盖
 
@@ -89,7 +89,7 @@
 
 - 提醒卡片尽量不出现在切换列表。
 
-> 如果 AT-04、AT-06 与 AT-07 在目标 Electron/Windows 组合下存在不可同时满足的限制，停止收尾并提交设计偏差报告，不得静默接受。
+> 如果 AT-04、AT-06 与 AT-07 在目标 Electron/Windows 组合下存在不可同时满足的限制，停止收尾并提交设计偏差报告，不得静默接受。Tray icon 可作为可用时的菜单入口，但其可见性不阻塞 v0.1 交付。
 
 ## 4. 位置、尺寸与焦点
 

@@ -89,6 +89,7 @@ DesktopReminder/
 
 - single-instance lock；
 - Electron `app` 事件；
+- 注册和重新注册配置的全局显示快捷键；
 - 创建并连接服务；
 - 注册 IPC；
 - 建立 Window 与 Tray；
@@ -160,6 +161,7 @@ DesktopReminder/
 - 创建无边框 BrowserWindow；
 - 不置顶；
 - 从 Taskbar 隐藏；
+- 恢复、显示和聚焦卡片；
 - 尽量从 `Alt + Tab` 隐藏；
 - 加载、应用和保存 bounds；
 - 处理拖动、缩放及退出前状态保存；
@@ -177,7 +179,7 @@ DesktopReminder/
 - 单击 Tray 不执行操作；
 - Exit 时销毁 Tray。
 
-Tray 不负责 Hide / Show。
+Tray 不负责 Hide / Show；其可见性不阻塞 v0.1 交付。
 
 #### `external-editor.js`
 

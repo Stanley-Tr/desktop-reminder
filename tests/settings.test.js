@@ -11,6 +11,7 @@ test('merges valid settings fields and falls back only invalid or missing fields
     window: { defaultWidth: 500, backgroundOpacity: 2, screenMargin: 12 },
     text: { fontFamily: 'Arial', itemColor: 'blue' },
     checkbox: { size: 20, accentColor: '#123ABC' },
+    shortcut: { show: 'CommandOrControl+Shift+R' },
     unknown: { ignored: true }
   }));
 
@@ -22,7 +23,14 @@ test('merges valid settings fields and falls back only invalid or missing fields
   assert.equal(settings.checkbox.size, 20);
   assert.equal(settings.checkbox.accentColor, '#123ABC');
   assert.equal(settings.editor.command, DEFAULT_SETTINGS.editor.command);
+  assert.equal(settings.shortcut.show, 'CommandOrControl+Shift+R');
   assert.equal(Object.hasOwn(settings, 'unknown'), false);
+});
+
+test('falls back to the default show shortcut when the setting is empty', () => {
+  const settings = parseSettings(JSON.stringify({ shortcut: { show: '' } }));
+
+  assert.equal(settings.shortcut.show, DEFAULT_SETTINGS.shortcut.show);
 });
 
 test('returns independent settings objects', () => {

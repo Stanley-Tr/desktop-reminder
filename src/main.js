@@ -1,5 +1,5 @@
 const path = require('node:path');
-const { app, ipcMain } = require('electron');
+const { app, globalShortcut, ipcMain } = require('electron');
 const { ReminderService } = require('./application/reminder-service');
 const { SettingsService } = require('./application/settings-service');
 const { ExternalEditor } = require('./infrastructure/external-editor');
@@ -8,6 +8,7 @@ const { JsonStore } = require('./infrastructure/json-store');
 const { TrayManager } = require('./infrastructure/tray-manager');
 const { WindowManager } = require('./infrastructure/window-manager');
 
+const DEFAULT_SHOW_SHORTCUT = 'CommandOrControl+Alt+R';
 const hasSingleInstanceLock = app.requestSingleInstanceLock();
 
 if (!hasSingleInstanceLock) {
@@ -20,6 +21,7 @@ if (!hasSingleInstanceLock) {
   let settingsService;
   let externalEditor;
   let currentView = 'active';
+  let showShortcut;
 
   app.on('second-instance', () => windowManager?.ensureVisible());
 
@@ -69,6 +71,7 @@ if (!hasSingleInstanceLock) {
     });
     registerIpcHandlers();
     await windowManager.create();
+    registerShowShortcut(settings.shortcut.show);
   }).catch((error) => {
     console.error('Unable to initialize Desktop Reminder.', error);
   });
@@ -76,6 +79,9 @@ if (!hasSingleInstanceLock) {
   app.on('window-all-closed', exitApplication);
   app.on('before-quit', () => {
     isQuitting = true;
+    if (showShortcut) {
+      globalShortcut.unregister(showShortcut);
+    }
     trayManager?.destroy();
   });
 
@@ -118,8 +124,40 @@ if (!hasSingleInstanceLock) {
     const settings = await settingsService.load();
     externalEditor.setCommand(settings.editor.command);
     windowManager.applySettings(settings);
+    registerShowShortcut(settings.shortcut.show);
     windowManager.window?.webContents.send('settings:changed', settings);
     return settings;
+  }
+
+  function registerShowShortcut(accelerator) {
+    if (showShortcut) {
+      globalShortcut.unregister(showShortcut);
+      showShortcut = null;
+    }
+
+    if (tryRegisterShowShortcut(accelerator)) {
+      return;
+    }
+
+    if (accelerator !== DEFAULT_SHOW_SHORTCUT) {
+      console.error(`Unable to register configured show shortcut: ${accelerator}. Using default.`);
+      tryRegisterShowShortcut(DEFAULT_SHOW_SHORTCUT);
+    }
+  }
+
+  function tryRegisterShowShortcut(accelerator) {
+    try {
+      if (globalShortcut.register(accelerator, () => windowManager?.ensureVisible())) {
+        showShortcut = accelerator;
+        return true;
+      }
+    } catch (error) {
+      console.error(`Unable to register show shortcut: ${accelerator}`, error);
+      return false;
+    }
+
+    console.error(`Unable to register show shortcut: ${accelerator}`);
+    return false;
   }
 }
 

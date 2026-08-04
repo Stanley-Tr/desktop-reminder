@@ -72,13 +72,11 @@ class WindowManager {
 
     if (this.window.isMinimized()) {
       this.window.restore();
-    }
-
-    if (!this.window.isVisible()) {
+    } else if (!this.window.isVisible()) {
       this.window.show();
+    } else {
+      this.window.focus();
     }
-
-    this.window.focus();
   }
 
   async saveBounds() {

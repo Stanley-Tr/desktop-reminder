@@ -16,6 +16,7 @@ Desktop Reminder 是一个运行在 Windows 11 桌面上的轻量提醒控件。
 6. 用户可以切换到 Completed view，查看和恢复已完成事项。
 7. 用户使用 Notepad++ 编辑 `reminders.md`，保存后手动执行 `Reload reminders`。
 8. 不再需要该控件时，用户通过卡片或 Tray 右键菜单执行 `Exit`。
+9. 卡片被最小化或暂时不可见时，用户按配置的全局快捷键恢复并聚焦卡片；默认快捷键为 `Ctrl+Alt+R`。
 
 ## 3. 功能需求
 
@@ -25,9 +26,9 @@ Desktop Reminder 是一个运行在 Windows 11 桌面上的轻量提醒控件。
 - 不设置 Always on Top。
 - 不在 Taskbar 显示应用窗口。
 - 尽量不出现在 `Alt + Tab` 中。
-- 程序运行期间提醒卡片始终显示，不提供 Hide / Show 功能。
-- Notification Area 中保留一个 Tray icon，通常可由 Windows 收纳到 `Show hidden icons`。
-- Tray icon 的目的只是提供后台入口并避免 Taskbar 图标，不用于最小化或隐藏卡片。
+- 程序注册全局显示快捷键；默认值为 `Ctrl+Alt+R`，可在 `settings.json` 配置并通过 `Reload settings` 应用。
+- 卡片已隐藏或最小化时，快捷键恢复、显示并聚焦卡片；卡片已显示时，快捷键不执行操作。
+- Tray icon 是可用时的菜单入口；其可见性不作为 v0.1 交付条件，也不用于最小化或隐藏卡片。
 - 第一版只支持单显示器。
 - 第一次运行时显示在主屏幕右下角，并保留可配置边距。
 
@@ -139,6 +140,7 @@ Completion metadata 规则：
 - Checkbox 尺寸、强调色和 Hover 色；
 - 空状态文案及样式；
 - Notepad++ command 路径。
+- 全局显示快捷键。
 
 Checkbox 的结构和勾选图形由程序固定，不建设通用主题引擎。
 
@@ -191,7 +193,6 @@ Tray icon 单击不执行操作。
 
 - Always on Top；
 - 真正嵌入 Windows WorkerW 桌面层；
-- Hide / Show Reminder；
 - 自动刷新文件；
 - 文件锁、冲突检测和自动合并；
 - 每日、每周或定时自动重置；
@@ -208,7 +209,7 @@ Tray icon 单击不执行操作。
 
 - 用户能以静默方式启动应用，且不保留 Terminal；
 - Taskbar 不显示 Desktop Reminder 窗口；
-- Tray icon 存在；
+- 配置的全局快捷键能恢复、显示并聚焦已隐藏或最小化的卡片；
 - 提醒卡片持续显示在桌面且不置顶；
 - Active / Completed view、Checkbox 和 Markdown 写入正确；
 - Notepad++ 编辑与手动 Reload 可用；

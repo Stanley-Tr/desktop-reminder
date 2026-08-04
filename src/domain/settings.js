@@ -37,6 +37,9 @@ const DEFAULT_SETTINGS = Object.freeze({
   }),
   editor: Object.freeze({
     command: 'C:\\Program Files\\Notepad++\\notepad++.exe'
+  }),
+  shortcut: Object.freeze({
+    show: 'CommandOrControl+Alt+R'
   })
 });
 
@@ -96,6 +99,9 @@ function mergeSettings(candidate) {
     }),
     editor: mergeSection(candidate.editor, DEFAULT_SETTINGS.editor, {
       command: isNonEmptyString
+    }),
+    shortcut: mergeSection(candidate.shortcut, DEFAULT_SETTINGS.shortcut, {
+      show: isNonEmptyString
     })
   };
 }

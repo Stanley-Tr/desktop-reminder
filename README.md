@@ -6,7 +6,7 @@ A lightweight Windows 11 desktop reminder card built with Electron and Vanilla J
 
 ## Status
 
-Stages 2–5 are implemented: Markdown reminders, persistence, settings/state handling, secure IPC, renderer, menus, configured external editing, and the silent launcher. Electron startup, single-instance handling, controlled exit, and Windows Shell Tray registration are verified; the Tray icon is not visible through the Windows 11 interface. Its native diagnosis is deferred by approved decision D-013, so v0.1 cannot be considered complete until Tray visibility is resolved and the remaining Windows acceptance checks are observed.
+Stages 2–5 are implemented: Markdown reminders, persistence, settings/state handling, secure IPC, renderer, menus, configured external editing, the silent launcher, and a configurable global show shortcut. On this Windows 11 / Electron 43 development environment, the Tray icon may not be visible; it is treated as a best-effort menu entry and does not block v0.1 delivery.
 
 ## Environment
 
@@ -46,8 +46,8 @@ Expected result:
 
 - no persistent Terminal window;
 - no Desktop Reminder window on the Taskbar;
-- one Tray icon in the Notification Area (currently blocked by D-013);
-- the reminder card remains visible on the desktop while the application is running.
+- `Ctrl+Alt+R` restores the reminder card when it is hidden or minimized;
+- the Tray icon, when visible, provides its context menu.
 
 ## Reminder Format
 
@@ -89,7 +89,8 @@ Edit `data/settings.json` to configure:
 - spacing;
 - basic Checkbox appearance;
 - empty-state text;
-- the Notepad++ executable path.
+- the Notepad++ executable path;
+- `shortcut.show`, the global show shortcut (default: `CommandOrControl+Alt+R`).
 
 After saving, use `Reload settings`.
 

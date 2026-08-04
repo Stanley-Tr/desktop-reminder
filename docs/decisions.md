@@ -109,17 +109,17 @@ Electron 中原始 Markdown 编辑器实现成本不高，但用户已有 Notepa
 
 ---
 
-## D-006：Tray 仅作为后台入口，不实现 Hide / Show
+## D-006：Tray 仅作为后台入口
 
 **Status:** Accepted
 
 ### Decision
 
-应用运行期间卡片始终显示在桌面。Tray icon 用于避免 Taskbar 图标并提供右键菜单。单击 Tray 无动作，不提供 Hide / Show。
+Tray icon 用于可用时的菜单入口。单击 Tray 无动作；卡片显示与隐藏仅由全局快捷键控制。
 
 ### Consequences
 
-交互与真实使用方式一致，减少无价值状态管理。
+Tray 的可见性不影响卡片的恢复控制。
 
 ---
 
@@ -223,29 +223,21 @@ v1 只处理主显示器，保存简单的 `x`、`y`、`width`、`height`。
 
 ---
 
-## D-013：暂停 Tray 可见性原生诊断
+## D-013：Tray icon 可见性环境限制
 
 **Status:** Accepted
 
 ### Decision
 
-不以降低产品需求、改变产品行为或引入诊断性运行时组件的方式规避 Tray icon 不可见问题。暂停 Electron 原生退出路径诊断，直到 WinDbg、ProcDump 或等效工具可用；获明确批准后，后续 v0.1 阶段可以继续实施。
-
-### Confirmed findings
-
-- Electron startup、单实例与显式 Exit 已验证；
-- Tray 对象创建后未被销毁，且可查询到稳定的 taskbar-area bounds；
-- Windows 11 的 Notification Area 与 Show hidden icons 均未显示图标；
-- Explorer 重启无效；
-- Electron 41.10.3、42.8.0 与 43.2.0 的独立无窗口 probe 都在 `app.whenReady()` callback 返回后以 code 0 结束。
+在当前 Windows 11 / Electron 43 开发环境中，Tray icon 可能不可见。Tray 保留为可用时的菜单入口，但其可见性不作为 v0.1 交付条件。
 
 ### Revisit when
 
-可使用原生诊断工具捕获 Electron main process 的退出调用栈时。
+用户重新决定 Tray 可见性为必要产品能力，且有可用的 Windows 原生诊断能力时。
 
 ### Delivery constraint
 
-Tray 可见性仍是 v0.1 交付前必须满足的验收要求。后续阶段可以继续，但不得将 v0.1 标记为完成。
+Tray 可见性不再阻塞 v0.1 交付。
 
 ---
 
@@ -305,3 +297,21 @@ AT-06 仍未通过，v0.1 不得标记为完成。若重新处理，必须先获
 ### Revisit when
 
 需要保留完成历史、按日期查询或排序，或需要跨行元数据时。
+
+---
+
+## D-016：使用可配置的全局快捷键恢复提醒卡片
+
+**Status:** Accepted
+
+### Decision
+
+应用从 `settings.shortcut.show` 读取全局显示快捷键，默认值为 `Ctrl+Alt+R`。卡片隐藏或最小化时，快捷键恢复、显示并聚焦卡片；卡片已显示时不执行操作。`Reload settings` 会重新注册该快捷键。Tray icon 不承担此职责。
+
+### Consequences
+
+用户有独立于 Tray 可见性的恢复入口。无效或被占用的配置快捷键会记录 `console.error()` 并回退到默认快捷键；若默认快捷键也无法注册，其他功能继续运行。
+
+### Revisit when
+
+需要为不同操作配置多个快捷键，或需要在应用内提供快捷键编辑 UI 时。
