@@ -43,9 +43,12 @@ test('toggles the exact referenced duplicate item and preserves unknown lines, o
   const source = '## Work\r\n- [ ] Duplicate\r\nunknown\r\n- [ ] Duplicate\r\n';
   const document = parseReminders(source);
 
-  const result = toggleReminder(document, document.items[1].reference);
+  const result = toggleReminder(document, document.items[1].reference, '2026-08-04');
 
-  assert.equal(result, '## Work\r\n- [ ] Duplicate\r\nunknown\r\n- [x] Duplicate\r\n');
+  assert.equal(
+    result,
+    '## Work\r\n- [ ] Duplicate\r\nunknown\r\n- [x] Duplicate [completion::2026-08-04]\r\n'
+  );
 });
 
 test('rejects a stale reminder reference', () => {
@@ -61,6 +64,45 @@ test('restores an uppercase completed marker to an active item', () => {
   const document = parseReminders('- [X] Done');
 
   assert.equal(toggleReminder(document, document.items[0].reference), '- [ ] Done');
+});
+
+test('hides all completion markers from visible reminder text', () => {
+  const document = parseReminders(
+    '- [x] Buy [completion::old] milk [completion::2026-08-04] [Completion::not-hidden]'
+  );
+
+  assert.equal(document.items[0].text, 'Buy milk [Completion::not-hidden]');
+});
+
+test('adds one current completion marker after removing old markers and separator spaces', () => {
+  const document = parseReminders(
+    '- [ ] Buy milk  [completion::old]  [completion::2026-08-01]'
+  );
+
+  assert.equal(
+    toggleReminder(document, document.items[0].reference, '2026-08-04'),
+    '- [x] Buy milk [completion::2026-08-04]'
+  );
+});
+
+test('adds a completion marker without a duplicate separator for an empty item', () => {
+  const document = parseReminders('- [ ] ');
+
+  assert.equal(
+    toggleReminder(document, document.items[0].reference, '2026-08-04'),
+    '- [x] [completion::2026-08-04]'
+  );
+});
+
+test('removes all completion markers when restoring an item', () => {
+  const document = parseReminders(
+    '- [X] Buy [completion::old] milk [completion::2026-08-04]'
+  );
+
+  assert.equal(
+    toggleReminder(document, document.items[0].reference),
+    '- [ ] Buy milk'
+  );
 });
 
 test('handles empty documents and documents without checklist items', () => {

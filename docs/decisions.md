@@ -284,3 +284,24 @@ Tray 可见性仍是 v0.1 交付前必须满足的验收要求。后续阶段可
 ### Delivery constraint
 
 AT-06 仍未通过，v0.1 不得标记为完成。若重新处理，必须先获得对 WorkerW 桌面层集成的明确批准。
+
+---
+
+## D-015：Completion 日期使用 inline Markdown metadata
+
+**Status:** Accepted
+
+### Decision
+
+最近一次通过 Renderer checkbox 完成事项的日期保存在该事项行末尾的
+`[completion::YYYY-MM-DD]`。读取时宽松识别所有小写
+`\[completion::[^\]]*\]` 标记，且不向 UI 显示。
+
+### Consequences
+
+无需数据库或额外元数据文件，`reminders.md` 仍是唯一内容来源。完成和取消完成
+只修改用户操作的目标行；重新加载不会补写历史日期。
+
+### Revisit when
+
+需要保留完成历史、按日期查询或排序，或需要跨行元数据时。

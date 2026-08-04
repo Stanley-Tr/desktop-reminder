@@ -64,11 +64,17 @@ Edit `data/reminders.md` with Notepad++:
 - [ ] 先完成可运行版本
 ```
 
-Only the following are supported in v0.1:
+Only the following reminder syntax is supported:
 
 - `## ` group headings;
 - `- [ ] ` active items;
 - `- [x] ` and `- [X] ` completed items.
+
+When a Checkbox marks an item complete, the app appends
+`[completion::YYYY-MM-DD]` using the local Windows date. This inline metadata is
+hidden from the card. Restoring an item removes all lowercase
+`[completion::...]` metadata from that item; loading and reloading never modify
+it.
 
 After saving the file, use `Reload reminders` from the card or Tray context menu.
 
@@ -120,5 +126,6 @@ The application intentionally does not show error message boxes in v0.1.
 - `docs/architecture.md`: modules, boundaries, data flow, IPC, and tests;
 - `docs/decisions.md`: important choices and revisit conditions;
 - `docs/acceptance-test.md`: manual Windows acceptance checklist;
-- `docs/iterations/v0.1-foundation.md`: current implementation task;
+- `docs/iterations/v0.1-foundation.md`: foundation implementation scope;
+- `docs/iterations/v0.2-completion-marker.md`: completion metadata scope;
 - `principles/software-design-principles.md`: reusable personal design principles, independent of this product.

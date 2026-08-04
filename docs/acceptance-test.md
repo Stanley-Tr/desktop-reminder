@@ -337,3 +337,45 @@
 - Tray icon 消失；
 - Electron 进程终止；
 - 窗口状态已保存。
+
+## 11. Completion metadata
+
+### AT-29：完成事项时写入并隐藏标记
+
+**Steps**
+
+1. 在 `reminders.md` 添加 `- [ ] Buy milk [completion::old] [completion::2026-08-01]`。
+2. 在 Active view 点击其 Checkbox。
+3. 检查卡片和 `reminders.md`。
+
+**Expected**
+
+- 卡片不显示任何 `[completion::...]` 文本；
+- 对应行是 `- [x] Buy milk [completion::YYYY-MM-DD]`，且只保留一个标记；
+- 日期是操作当天的 Windows 本地日期。
+
+### AT-30：取消完成时删除标记
+
+**Steps**
+
+1. 在 Completed view 点击带有一个或多个 `[completion::...]` 标记的事项 Checkbox。
+2. 检查 `reminders.md`。
+
+**Expected**
+
+- 对应行的 Checkbox 状态变为 `- [ ]`，并保留原任务文字；
+- 该行不保留 completion metadata 或由其产生的多余空格；
+- 无 completion metadata 的历史已完成事项也可正常取消完成。
+
+### AT-31：加载不会改写历史事项
+
+**Steps**
+
+1. 在 `reminders.md` 添加 `- [x] Existing completed task`，不含 completion metadata。
+2. 启动应用或选择 `Reload reminders`。
+3. 检查文件。
+
+**Expected**
+
+- 卡片正常显示事项；
+- 文件内容不自动写入 completion metadata。

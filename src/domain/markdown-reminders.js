@@ -21,7 +21,7 @@ function parseReminders(markdown) {
         expectedCompleted: itemMatch[1].toLowerCase() === 'x'
       },
       group: currentGroup,
-      text: itemMatch[2],
+      text: removeCompletionMarkers(itemMatch[2]),
       completed: itemMatch[1].toLowerCase() === 'x'
     });
   });
@@ -62,7 +62,7 @@ function getRemindersForView(document, view) {
   return { groups, ungroupedItems };
 }
 
-function toggleReminder(document, reference) {
+function toggleReminder(document, reference, completionDate) {
   if (!reference || !Number.isInteger(reference.lineNumber) || typeof reference.expectedCompleted !== 'boolean') {
     throw new TypeError('A reminder reference must include a line number and expected completion state.');
   }
@@ -79,13 +79,46 @@ function toggleReminder(document, reference) {
   }
 
   const nextMarker = reference.expectedCompleted ? ' ' : 'x';
+  const cleanedText = removeCompletionMarkers(itemMatch[2]);
+  const nextText = nextMarker === 'x'
+    ? appendCompletionMarker(cleanedText, completionDate)
+    : cleanedText;
   const nextLines = document.lines.map((currentLine, index) => (
     index === lineIndex
-      ? { ...currentLine, content: `- [${nextMarker}] ${itemMatch[2]}` }
+      ? { ...currentLine, content: `- [${nextMarker}] ${nextText}` }
       : currentLine
   ));
 
   return serializeLines(nextLines);
+}
+
+function removeCompletionMarkers(text) {
+  const markerPattern = /\[completion::[^\]]*\]/g;
+  const parts = text.split(markerPattern);
+
+  if (parts.length === 1) {
+    return text;
+  }
+
+  let cleanedText = parts[0];
+  for (let index = 1; index < parts.length; index += 1) {
+    const beforeMarker = cleanedText.replace(/[ \t]+$/, '');
+    const afterMarker = parts[index].replace(/^[ \t]+/, '');
+
+    cleanedText = beforeMarker && afterMarker
+      ? `${beforeMarker} ${afterMarker}`
+      : `${beforeMarker}${afterMarker}`;
+  }
+
+  return cleanedText.replace(/[ \t]+$/, '');
+}
+
+function appendCompletionMarker(text, completionDate) {
+  if (typeof completionDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(completionDate)) {
+    throw new TypeError('Completion date must use YYYY-MM-DD format.');
+  }
+
+  return text ? `${text} [completion::${completionDate}]` : `[completion::${completionDate}]`;
 }
 
 function splitLines(markdown) {

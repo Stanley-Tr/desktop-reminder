@@ -6,12 +6,12 @@ const { DEFAULT_SETTINGS } = require('../src/domain/settings');
 
 test('reminder service reloads the persisted document after a successful toggle', async () => {
   const repository = createReminderRepository('- [ ] First\n- [ ] Second');
-  const service = new ReminderService(repository);
+  const service = new ReminderService(repository, () => new Date(2026, 7, 4));
   const activeItems = (await service.load('active')).ungroupedItems;
 
   const result = await service.toggle('active', activeItems[1].reference);
 
-  assert.equal(repository.content, '- [ ] First\n- [x] Second');
+  assert.equal(repository.content, '- [ ] First\n- [x] Second [completion::2026-08-04]');
   assert.deepEqual(result.ungroupedItems.map((item) => item.text), ['First']);
 });
 

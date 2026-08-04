@@ -5,8 +5,9 @@ const {
 } = require('../domain/markdown-reminders');
 
 class ReminderService {
-  constructor(reminderRepository) {
+  constructor(reminderRepository, now = () => new Date()) {
     this.reminderRepository = reminderRepository;
+    this.now = now;
   }
 
   async load(view) {
@@ -24,7 +25,7 @@ class ReminderService {
 
     try {
       document = parseReminders(await this.reminderRepository.read());
-      const updatedMarkdown = toggleReminder(document, reference);
+      const updatedMarkdown = toggleReminder(document, reference, formatLocalDate(this.now()));
       await this.reminderRepository.write(updatedMarkdown);
     } catch (error) {
       console.error('Unable to toggle reminder.', error);
@@ -33,6 +34,13 @@ class ReminderService {
 
     return this.load(view);
   }
+}
+
+function formatLocalDate(date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
 }
 
 function createEmptyReminderView() {

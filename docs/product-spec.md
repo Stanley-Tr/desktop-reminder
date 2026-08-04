@@ -69,6 +69,15 @@ Desktop Reminder 是一个运行在 Windows 11 桌面上的轻量提醒控件。
 - 其他内容不显示；
 - 应保留不支持的原始内容，不得在切换 Checkbox 时主动删除或重排；
 - 某个分组在当前视图没有事项时，不显示该分组标题。
+- 事项行中的 `[completion::...]` 是 completion metadata，不显示在提醒文字中。
+
+Completion metadata 规则：
+
+- 仅 Renderer checkbox 实际切换事项时维护；
+- 将事项设为完成时，删除该行全部符合 `\[completion::[^\]]*\]` 的小写标记和由其产生的多余分隔空格，再在行末写入一个使用 Windows 本地日期的 `[completion::YYYY-MM-DD]`；
+- 取消完成时，删除该行全部上述标记，不保留完成历史；
+- 加载、刷新和解析不会自动添加、更新或删除标记；
+- 已存在标记不要求日期有效，也不要求位于行末。
 
 ### 3.4 Active view
 
@@ -76,7 +85,7 @@ Desktop Reminder 是一个运行在 Windows 11 桌面上的轻量提醒控件。
 - 仅显示未完成事项。
 - 只有 Checkbox 可点击，点击文字不切换状态。
 - 点击 Checkbox 后：
-  1. 将对应 Markdown 行从 `- [ ]` 改为 `- [x]`；
+  1. 将对应 Markdown 行从 `- [ ]` 改为 `- [x]`，并写入当天的 completion metadata；
   2. 以 UTF-8 保存文件；
   3. 写入成功后立即从当前视图隐藏事项。
 
@@ -86,7 +95,7 @@ Desktop Reminder 是一个运行在 Windows 11 桌面上的轻量提醒控件。
 - 当前卡片仅显示已完成事项。
 - 菜单项变为 `Show active items`。
 - 点击已完成事项的 Checkbox 后：
-  1. 将 `- [x]` 或 `- [X]` 改为 `- [ ]`；
+  1. 将 `- [x]` 或 `- [X]` 改为 `- [ ]`，并删除该行 completion metadata；
   2. 保存文件；
   3. 事项立即从 Completed view 消失。
 - 不记住退出前的视图。每次启动仍进入 Active view。
