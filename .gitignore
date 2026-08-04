@@ -1,3 +1,4 @@
 node_modules/
 .handoffs/
+data/reminders.md
 data/state.json

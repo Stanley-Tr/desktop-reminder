@@ -51,7 +51,14 @@ Expected result:
 
 ## Reminder Format
 
-Edit `data/reminders.md` with Notepad++:
+`data/reminders.md` is private local data and is not committed to Git. After a
+fresh clone, create it from the tracked template:
+
+```powershell
+Copy-Item data/reminders.example.md data/reminders.md
+```
+
+Then edit `data/reminders.md` with Notepad++:
 
 ```markdown
 ## 英语
