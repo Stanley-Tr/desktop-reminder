@@ -129,7 +129,7 @@ The application intentionally does not show error message boxes in v0.1.
 
 ## Documentation Map
 
-- `AGENTS.md`: permanent instructions for Copilot CLI and other coding agents;
+- `.github/copilot-instructions.md`: Copilot working agreement and Desktop Reminder-specific constraints;
 - `docs/product-spec.md`: user-visible behavior and v1 Non-goals;
 - `docs/architecture.md`: modules, boundaries, data flow, IPC, and tests;
 - `docs/decisions.md`: important choices and revisit conditions;

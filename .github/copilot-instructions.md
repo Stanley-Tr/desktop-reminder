@@ -1,8 +1,30 @@
 # Desktop Reminder Copilot Instructions
 
-## Current repository status
+## Working Agreement
 
-This repository is in iteration `v0.1-foundation`. Stage 1 provides a partial Electron Windows shell spike: Electron startup, single-instance handling, controlled exit, and Shell Tray registration are verified, but the Tray icon is not visible through the Windows 11 interface. D-013 defers native diagnosis and permits later v0.1 stages to proceed; do not claim v0.1 is complete until Tray visibility is resolved. Later-stage domain, application, data, preload, and launcher components have not yet been created. Treat the approved documents in `docs/` as the implementation contract; do not report later planned modules or commands as already working.
+Before editing, identify the task's authoritative requirements, affected behavior, and available validation. For scoped work, follow approved scope and non-goals; for maintenance work, make the smallest correction consistent with existing behavior. Do not infer permission to extend completed, historical, or unrelated work.
+
+Make small, reviewable changes. Avoid unrelated refactoring and speculative abstractions. Preserve existing user changes and do not revert work outside the task. Update authoritative documentation only when implemented behavior, decisions, or contracts change.
+
+### Change Authority
+
+Classify any deviation from the approved design before implementation:
+
+- **Level 1:** Proceed autonomously only when the change does not alter user-visible behavior, public contracts, data formats, security boundaries, dependencies, module responsibilities, approved scope, or accepted technical debt. Summarize notable decisions in the final report.
+- **Level 2:** Before implementation, explain the problem, why the approved approach is insufficient, the recommended option, alternatives, complexity and risk, and affected code, tests, and documentation. Wait for an explicit user decision.
+- **Level 3:** Stop the affected work and wait for an explicit user decision. This includes changing the technology stack, core architecture or dependency direction, security boundaries, persistent or exchanged data formats, public contracts, approved scope, or adding a production dependency.
+
+When uncertain, use the higher level.
+
+### Validation and Reporting
+
+Run the narrowest relevant automated validation after each substantive change, then run the repository's required completion checks. Do not claim a test, manual check, or runtime observation passed without an observed result; clearly identify checks that remain pending.
+
+Report the implementation summary, changed files, validation commands and results, pending manual checks, notable Level 1 decisions, approved deviations, known limitations or technical debt, and applicable documentation updates.
+
+## Project Context
+
+Treat the approved documents in `docs/` as the implementation contract. An iteration is active only when its `Document Status` is `Proposed` or `In Progress`; do not use an `Implemented` iteration to authorize new work.
 
 Before changing code, read these files in order:
 
@@ -10,70 +32,34 @@ Before changing code, read these files in order:
 2. `docs/architecture.md` for module boundaries, data flow, IPC, and data ownership.
 3. `docs/decisions.md` for accepted tradeoffs and revisit conditions.
 4. `docs/acceptance-test.md` for Windows/Electron manual verification.
-5. The active iteration under `docs/iterations/` for scope and Definition of Done. The current iteration is `v0.1-foundation.md`.
+5. The iteration document for the requested change, if one is active, for scope and Definition of Done.
 
-`AGENTS.md` defines the decision-authority process and workflow for AI-assisted changes. In a conflict, the active iteration controls scope, the product spec controls behavior, and the architecture controls internal boundaries.
+In a conflict, the active iteration controls scope, the product spec controls behavior, and the architecture controls internal boundaries.
 
 ## Commands
 
-Use Windows PowerShell from the repository root.
+From the repository root in Windows PowerShell:
 
-```powershell
-npm install
-```
+- Runtime validation and diagnostics: `npm start`
+- Automated completion check: `npm test`
 
-Run the Electron shell spike with:
+## Architecture Invariants
 
-```powershell
-npm start
-```
+Follow `docs/architecture.md`. In particular:
 
-Run the Node built-in test suite with:
+- Keep domain logic pure and Electron-free.
+- Keep `src\main.js` as the composition root; do not place parsing, DOM work, or substantial business rules there.
+- Keep Renderer access limited to narrow semantic APIs exposed through Preload; keep `contextIsolation: true` and `nodeIntegration: false`.
+- Keep user content, user-maintained settings, and disposable runtime state separate.
 
-```powershell
-npm test
-```
+## Behavioral and Security Invariants
 
-There are no core-logic test files until Stage 2. Once they exist, run one file with:
-
-```powershell
-node --test tests\markdown-reminders.test.js
-```
-
-Do not add a test framework or production dependency without explicit approval.
-
-## Target architecture
-
-The application is an Electron 43 CommonJS desktop card for Windows 11 using Vanilla HTML, CSS, and JavaScript. Preserve a strict layered flow:
-
-```text
-Renderer -> limited Preload API -> Main/composition root -> application services
-                                                     -> domain and infrastructure
-```
-
-- `src\main.js` owns Electron lifecycle, single-instance handling, composition, IPC registration, and controlled exit; it must not contain parsing, DOM work, or substantial business rules.
-- `src\domain\` remains pure and Electron-free. Markdown parsing/toggling must preserve unknown lines, original order, newline style, and stable line references. Window-bounds validation and fallback logic also stays pure.
-- `src\application\` orchestrates loading, view filtering, toggles, settings merging, and write-failure recovery. It must not depend on DOM, `BrowserWindow`, or `Tray`.
-- `src\infrastructure\` performs UTF-8 file I/O, JSON state/settings storage, Electron window and tray integration, and the configured external-editor launch.
-- `src\preload.js` is the security boundary. Keep `contextIsolation: true` and `nodeIntegration: false`; expose only narrow, semantic APIs through `contextBridge`.
-- `src\renderer\` renders reminder views, maps settings to CSS variables, requests actions through the preload API, and marks interactive elements with `-webkit-app-region: no-drag`.
-
-Keep `data\reminders.md` (user content and completion state), `data\settings.json` (user-maintained configuration), and `data\state.json` (disposable runtime window state) separate. Do not rewrite `settings.json` during normal operation.
-
-## Project-specific conventions
-
-- The supported reminder syntax is deliberately minimal: `## ` groups, `- [ ] ` active items, and `- [x] `/`- [X] ` completed items. Ignore unsupported Markdown in the UI, but preserve it byte-for-byte in structure when toggling supported items.
+- Support only the reminder syntax defined in `docs/product-spec.md`. When toggling an item, modify only the targeted checklist line as required by the authoritative specification. Preserve all other lines, their ordering, and the document's existing newline convention.
 - Identify a reminder by a controlled reference to its current document line plus expected state, never by its text; duplicate item text is valid.
-- After a checkbox toggle, persist UTF-8 content first, then return the reparsed on-disk state. On write failure, log with `console.error()` and reload from disk instead of displaying a successful UI state.
-- Settings use complete built-in defaults. Invalid JSON falls back entirely; missing or invalid individual fields fall back only for that field. Unknown settings fields are ignored.
-- Window state is validated against minimum size and the primary display work area. Missing, invalid, or fully off-screen bounds fall back to the configured bottom-right default.
-- Reloading reminders and settings is manual; do not add file watchers. The tray is an entry point only: no Hide/Show action and no behavior on a single click.
-- Use the same application service for context-menu and renderer actions so business behavior is not duplicated.
+- Persist a checkbox toggle before returning the reparsed on-disk state. On write failure, log with `console.error()` and reload disk state rather than reporting success.
+- Reload reminders and settings only when requested; do not add file watchers. The Tray is a menu entry point only: no Hide/Show action and no behavior on a single click.
 - `Edit reminders` may launch only `settings.editor.command` with the fixed reminders path. Never let the Renderer provide an arbitrary path, command, shell access, filesystem API, raw `ipcRenderer`, or a generic IPC invocation method.
-- Log non-fatal errors with `console.error()`; v0.1 intentionally does not show error message boxes.
 
-## Change-control and validation
+## Project Validation
 
-Do not silently extend the active iteration, alter a data format or IPC contract, add a module that changes responsibilities, add dependencies, relax security boundaries, or refactor across modules. Follow the Level 1/2/3 process in `AGENTS.md`: Level 2 and Level 3 changes require an explicit user decision before implementation.
-
-Self-test every change before reporting it complete. Test pure deterministic domain logic with `node:test` and `assert`. For runnable Electron changes, start the application and inspect actual Main/Renderer output; verify rendered content and interactions through an available automation or DevTools protocol when possible. Verify Electron and Windows behavior manually against `docs\acceptance-test.md`; do not claim a manual check passed without an observed result.
+Test pure deterministic domain logic with `node:test` and `assert`. For runnable Electron changes, perform the runtime validation required by the task and its authoritative documents using tooling already available in the repository or execution environment. Do not install or add validation tooling, or broaden validation scope, without approval. Perform applicable Electron and Windows manual checks against `docs\acceptance-test.md`.

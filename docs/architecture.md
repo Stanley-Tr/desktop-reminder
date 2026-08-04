@@ -34,7 +34,8 @@ DesktopReminder/
 ├─ package-lock.json
 ├─ .gitignore
 ├─ README.md
-├─ AGENTS.md
+├─ .github/
+│  └─ copilot-instructions.md
 ├─ Start Desktop Reminder.vbs
 │
 ├─ src/
