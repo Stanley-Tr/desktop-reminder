@@ -103,7 +103,7 @@ If uncertain, classify the change at the higher level.
 
 ## Testing
 
-Automatically test pure, deterministic core logic. Manually verify Windows and Electron integration according to `docs/acceptance-test.md`.
+Self-test every change before reporting it complete. Automatically test pure, deterministic core logic. For runnable Electron changes, start the application and inspect actual Main/Renderer output; verify rendered content and interactions through an available automation or DevTools protocol when possible. Manually verify Windows and Electron integration according to `docs/acceptance-test.md`.
 
 Do not claim a manual acceptance test passed unless it was actually performed and its observed result is available. If the agent cannot perform a Windows UI test, mark it as pending for the user.
 

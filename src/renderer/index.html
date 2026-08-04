@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Desktop Reminder</title>
+    <link rel="stylesheet" href="styles.css">
+  </head>
+  <body>
+    <main class="card" id="card">
+      <div class="content" id="content" aria-live="polite"></div>
+      <div class="view-controls">
+        <button class="edit-reminders" id="edit-reminders" type="button" title="Edit reminders" aria-label="Edit reminders">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 16.5V20h3.5L18 9.5 14.5 6 4 16.5Zm16.7-9.7a1 1 0 0 0 0-1.4l-2.1-2.1a1 1 0 0 0-1.4 0L15.6 4.9l3.5 3.5 1.6-1.6Z"></path>
+          </svg>
+        </button>
+        <button class="view-toggle" id="view-toggle" type="button">Show completed items</button>
+      </div>
+    </main>
+    <script src="renderer.js"></script>
+  </body>
+</html>

@@ -6,7 +6,7 @@ A lightweight Windows 11 desktop reminder card built with Electron and Vanilla J
 
 ## Status
 
-Design package prepared for iteration `v0.1-foundation`. Implementation is expected to be completed by Copilot CLI according to `AGENTS.md` and `docs/iterations/v0.1-foundation.md`.
+Stages 2–5 are implemented: Markdown reminders, persistence, settings/state handling, secure IPC, renderer, menus, configured external editing, and the silent launcher. Electron startup, single-instance handling, controlled exit, and Windows Shell Tray registration are verified; the Tray icon is not visible through the Windows 11 interface. Its native diagnosis is deferred by approved decision D-013, so v0.1 cannot be considered complete until Tray visibility is resolved and the remaining Windows acceptance checks are observed.
 
 ## Environment
 
@@ -36,7 +36,7 @@ Use this mode when diagnosing problems because `console.log()` and `console.erro
 
 ## Daily Run
 
-After implementation, double-click:
+Double-click:
 
 ```text
 Start Desktop Reminder.vbs
@@ -46,7 +46,7 @@ Expected result:
 
 - no persistent Terminal window;
 - no Desktop Reminder window on the Taskbar;
-- one Tray icon in the Notification Area;
+- one Tray icon in the Notification Area (currently blocked by D-013);
 - the reminder card remains visible on the desktop while the application is running.
 
 ## Reminder Format
@@ -95,7 +95,7 @@ After saving, use `Reload settings`.
 npm test
 ```
 
-Core logic is tested automatically. Windows and Electron integration must be checked using:
+The `node:test` suite covers the Stage 2 pure Domain logic. Windows and Electron integration must be checked using:
 
 ```text
 docs/acceptance-test.md

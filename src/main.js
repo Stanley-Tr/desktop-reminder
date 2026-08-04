@@ -1,0 +1,146 @@
+const path = require('node:path');
+const { app, ipcMain } = require('electron');
+const { ReminderService } = require('./application/reminder-service');
+const { SettingsService } = require('./application/settings-service');
+const { ExternalEditor } = require('./infrastructure/external-editor');
+const { FileReminderRepository } = require('./infrastructure/file-reminder-repository');
+const { JsonStore } = require('./infrastructure/json-store');
+const { TrayManager } = require('./infrastructure/tray-manager');
+const { WindowManager } = require('./infrastructure/window-manager');
+
+const hasSingleInstanceLock = app.requestSingleInstanceLock();
+
+if (!hasSingleInstanceLock) {
+  app.quit();
+} else {
+  let isQuitting = false;
+  let trayManager;
+  let windowManager;
+  let reminderService;
+  let settingsService;
+  let externalEditor;
+  let currentView = 'active';
+
+  app.on('second-instance', () => windowManager?.ensureVisible());
+
+  async function exitApplication() {
+    if (isQuitting) {
+      return;
+    }
+
+    isQuitting = true;
+    await windowManager?.saveBounds();
+    trayManager?.destroy();
+    app.quit();
+  }
+
+  app.whenReady().then(async () => {
+    app.setAppUserModelId('com.desktopreminder.app');
+
+    const reminderPath = path.join(__dirname, '..', 'data', 'reminders.md');
+    reminderService = new ReminderService(new FileReminderRepository(reminderPath));
+    settingsService = new SettingsService(
+      new JsonStore(path.join(__dirname, '..', 'data', 'settings.json'))
+    );
+    const stateStore = new JsonStore(path.join(__dirname, '..', 'data', 'state.json'));
+    const settings = await settingsService.load();
+    externalEditor = new ExternalEditor({
+      command: settings.editor.command,
+      reminderPath
+    });
+
+    trayManager = new TrayManager({
+      iconPath: path.join(__dirname, '..', 'assets', 'tray-icon.png'),
+      onEditReminders: openReminderEditor,
+      onChangeView: changeView,
+      onReloadReminders: reloadReminders,
+      onReloadSettings: reloadSettings,
+      onExit: exitApplication
+    });
+    trayManager.create();
+
+    windowManager = new WindowManager({
+      htmlPath: path.join(__dirname, 'renderer', 'index.html'),
+      preloadPath: path.join(__dirname, 'preload.js'),
+      settings,
+      stateStore,
+      shouldAllowClose: () => isQuitting,
+      onCloseRequested: exitApplication
+    });
+    registerIpcHandlers();
+    await windowManager.create();
+  }).catch((error) => {
+    console.error('Unable to initialize Desktop Reminder.', error);
+  });
+
+  app.on('window-all-closed', exitApplication);
+  app.on('before-quit', () => {
+    isQuitting = true;
+    trayManager?.destroy();
+  });
+
+  function registerIpcHandlers() {
+    ipcMain.handle('reminders:load', (_event, view) => reminderService.load(validateView(view)));
+    ipcMain.handle('reminders:toggle', (_event, view, reference) => (
+      reminderService.toggle(validateView(view), validateReminderReference(reference))
+    ));
+    ipcMain.handle('reminders:change-view', (_event, view) => {
+      changeView(view);
+      return currentView;
+    });
+    ipcMain.handle('settings:reload', reloadSettings);
+    ipcMain.handle('app:open-context-menu', () => {
+      trayManager.showWindowContextMenu(windowManager.window);
+    });
+    ipcMain.handle('app:open-reminder-editor', openReminderEditor);
+    ipcMain.handle('app:exit', exitApplication);
+  }
+
+  async function openReminderEditor() {
+    try {
+      await externalEditor.open();
+    } catch (error) {
+      console.error('Unable to open the configured reminder editor.', error);
+    }
+  }
+
+  function changeView(view) {
+    currentView = validateView(view);
+    trayManager.setView(currentView);
+    windowManager.window?.webContents.send('view:changed', currentView);
+  }
+
+  function reloadReminders() {
+    windowManager.window?.webContents.send('reminders:changed');
+  }
+
+  async function reloadSettings() {
+    const settings = await settingsService.load();
+    externalEditor.setCommand(settings.editor.command);
+    windowManager.applySettings(settings);
+    windowManager.window?.webContents.send('settings:changed', settings);
+    return settings;
+  }
+}
+
+function validateView(view) {
+  if (view !== 'active' && view !== 'completed') {
+    throw new TypeError('Reminder view must be active or completed.');
+  }
+
+  return view;
+}
+
+function validateReminderReference(reference) {
+  if (!reference
+    || !Number.isInteger(reference.lineNumber)
+    || reference.lineNumber < 1
+    || typeof reference.expectedCompleted !== 'boolean') {
+    throw new TypeError('Invalid reminder reference.');
+  }
+
+  return {
+    lineNumber: reference.lineNumber,
+    expectedCompleted: reference.expectedCompleted
+  };
+}

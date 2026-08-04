@@ -1,0 +1,32 @@
+const { contextBridge, ipcRenderer } = require('electron');
+
+contextBridge.exposeInMainWorld('desktopReminder', {
+  reminders: {
+    load: (view) => ipcRenderer.invoke('reminders:load', view),
+    toggle: (view, reference) => ipcRenderer.invoke('reminders:toggle', view, reference),
+    changeView: (view) => ipcRenderer.invoke('reminders:change-view', view)
+  },
+  settings: {
+    reload: () => ipcRenderer.invoke('settings:reload')
+  },
+  app: {
+    openContextMenu: () => ipcRenderer.invoke('app:open-context-menu'),
+    openReminderEditor: () => ipcRenderer.invoke('app:open-reminder-editor'),
+    exit: () => ipcRenderer.invoke('app:exit')
+  },
+  events: {
+    onRemindersChanged: (callback) => subscribe('reminders:changed', callback),
+    onSettingsChanged: (callback) => subscribe('settings:changed', callback),
+    onViewChanged: (callback) => subscribe('view:changed', callback)
+  }
+});
+
+function subscribe(channel, callback) {
+  if (typeof callback !== 'function') {
+    throw new TypeError('Event callback must be a function.');
+  }
+
+  const listener = (_event, value) => callback(value);
+  ipcRenderer.on(channel, listener);
+  return () => ipcRenderer.removeListener(channel, listener);
+}

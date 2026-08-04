@@ -220,3 +220,67 @@ v1 只处理主显示器，保存简单的 `x`、`y`、`width`、`height`。
 - Level 3：架构、依赖、范围、安全、数据格式等高影响变化必须停止实施。
 
 无法判断时按更高等级处理。
+
+---
+
+## D-013：暂停 Tray 可见性原生诊断
+
+**Status:** Accepted
+
+### Decision
+
+不以降低产品需求、改变产品行为或引入诊断性运行时组件的方式规避 Tray icon 不可见问题。暂停 Electron 原生退出路径诊断，直到 WinDbg、ProcDump 或等效工具可用；获明确批准后，后续 v0.1 阶段可以继续实施。
+
+### Confirmed findings
+
+- Electron startup、单实例与显式 Exit 已验证；
+- Tray 对象创建后未被销毁，且可查询到稳定的 taskbar-area bounds；
+- Windows 11 的 Notification Area 与 Show hidden icons 均未显示图标；
+- Explorer 重启无效；
+- Electron 41.10.3、42.8.0 与 43.2.0 的独立无窗口 probe 都在 `app.whenReady()` callback 返回后以 code 0 结束。
+
+### Revisit when
+
+可使用原生诊断工具捕获 Electron main process 的退出调用栈时。
+
+### Delivery constraint
+
+Tray 可见性仍是 v0.1 交付前必须满足的验收要求。后续阶段可以继续，但不得将 v0.1 标记为完成。
+
+---
+
+## D-014：延后统一卡片右键菜单
+
+**Status:** Deferred — Best to have, lowest priority
+
+### Context
+
+任务项属于 `-webkit-app-region: no-drag`，可通过 Renderer 打开应用菜单；卡片空白背景属于 `drag` 区域，在当前 Electron/Windows 组合中会显示标准菜单。将菜单改为 Main `webContents` 处理已通过隔离探针，但未在实际应用窗口中解决该差异。
+
+### Decision
+
+保留任务项上的应用菜单及卡片内可见操作控件。当前不为统一右键菜单牺牲全背景拖动行为，也不引入自定义拖动机制。
+
+### Revisit when
+
+需要投入原生 Electron/Windows 输入事件诊断，或用户明确批准将全背景拖动改为独立拖动把手时。
+
+---
+
+## D-014：暂停 Win + D 桌面可见性修复
+
+**Status:** Accepted
+
+### Decision
+
+在 Windows 11 上，当前非置顶、非 WorkerW 嵌入的窗口会随 `Win + D` 隐藏，再次执行 `Win + D` 才重新显示。保持当前设计，不采用 `Always on Top`，也不引入 WorkerW 桌面层集成。
+
+### Rationale
+
+- `Always on Top` 会使卡片持续覆盖 VS Code、浏览器等普通应用，违反产品规格的“普通应用能够覆盖提醒卡片”要求；
+- WorkerW 桌面层集成是 v1 Non-goal，且会增加原生 Windows 兼容性和维护风险；
+- 用户明确要求本轮暂停该修复。
+
+### Delivery constraint
+
+AT-06 仍未通过，v0.1 不得标记为完成。若重新处理，必须先获得对 WorkerW 桌面层集成的明确批准。

@@ -82,7 +82,7 @@ Desktop Reminder 是一个运行在 Windows 11 桌面上的轻量提醒控件。
 
 ### 3.5 Completed view
 
-- 通过右键菜单 `Show completed items` 进入。
+- 通过右键菜单或卡片内的 `Show completed items` 进入。
 - 当前卡片仅显示已完成事项。
 - 菜单项变为 `Show active items`。
 - 点击已完成事项的 Checkbox 后：
@@ -106,7 +106,7 @@ Desktop Reminder 是一个运行在 Windows 11 桌面上的轻量提醒控件。
 
 ### 3.7 内容编辑与重新加载
 
-- 右键菜单 `Edit reminders` 使用 Notepad++ 打开 `reminders.md`。
+- 右键菜单或卡片内的笔形按钮 `Edit reminders` 使用 Notepad++ 打开 `reminders.md`。
 - Notepad++ executable 路径由 `settings.json` 明确配置。
 - 不自动搜索 Notepad++。
 - 不使用系统默认 Markdown 编辑器作为 fallback。

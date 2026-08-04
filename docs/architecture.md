@@ -213,6 +213,7 @@ Renderer 不得直接访问文件、启动进程或自行决定文件路径。
 ```text
 reminders.load(view)
 reminders.toggle(itemReference)
+reminders.changeView(view)
 settings.reload()
 app.openReminderEditor()
 app.openContextMenu()
@@ -250,18 +251,18 @@ events.onViewChanged(callback)
     "minimumHeight": 180,
     "initialPosition": "bottom-right",
     "screenMargin": 24,
-    "backgroundColor": "#202124",
-    "backgroundOpacity": 0.82,
-    "cornerRadius": 16,
+    "backgroundColor": "#DCE6F2",
+    "backgroundOpacity": 0.88,
+    "cornerRadius": 24,
     "outerPadding": 18
   },
   "text": {
-    "fontFamily": "Microsoft YaHei UI",
-    "itemFontSize": 16,
-    "itemColor": "#F1F3F4",
-    "groupFontSize": 18,
-    "groupColor": "#FFFFFF",
-    "groupFontWeight": 600
+    "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI Variable\", \"Segoe UI\", sans-serif",
+    "itemFontSize": 15,
+    "itemColor": "#40516B",
+    "groupFontSize": 17,
+    "groupColor": "#29405F",
+    "groupFontWeight": 650
   },
   "layout": {
     "groupSpacing": 18,
@@ -270,8 +271,8 @@ events.onViewChanged(callback)
   },
   "checkbox": {
     "size": 18,
-    "accentColor": "#8AB4F8",
-    "hoverColor": "#AECBFA"
+    "accentColor": "#4A79B8",
+    "hoverColor": "#315F9E"
   },
   "emptyState": {
     "activeTitle": "✓ All done",
