@@ -105,8 +105,9 @@ DesktopReminder/
 负责纯逻辑：
 
 - 解析支持的最小 Markdown 格式；
+- 提取 start metadata，并生成不含 start 或 completion metadata 的可见事项文字；
 - 保留原始行与稳定的行定位信息；
-- 生成 Active / Completed view model；
+- 根据 Application layer 显式传入的本地日期生成 Active / Completed view model；
 - 在内存中切换指定 Checklist 行状态；
 - 序列化时保留未知行、顺序和换行风格。
 
@@ -128,6 +129,7 @@ DesktopReminder/
 编排用例：
 
 - 加载提醒；
+- 将 Windows 本地当天日期传入 Active view 构建；
 - 切换事项完成状态；
 - 切换视图所需数据；
 - 调用 Repository 持久化；

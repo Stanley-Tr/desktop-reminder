@@ -315,3 +315,21 @@ AT-06 仍未通过，v0.1 不得标记为完成。若重新处理，必须先获
 ### Revisit when
 
 需要为不同操作配置多个快捷键，或需要在应用内提供快捷键编辑 UI 时。
+
+---
+
+## D-017：Start date 使用 inline Markdown metadata 过滤 Active view
+
+**Status:** Accepted
+
+### Decision
+
+`[start::YYYY-MM-DD]` 作为用户维护的 inline Markdown metadata。Parser 提取同一行第一个小写 start tag 的值，并从可见文字移除全部小写 start tags。Application layer 每次构建 Active view 时传入 Windows 本地当天日期；仅标准 `YYYY-MM-DD` 值且晚于当天的未完成事项隐藏。Completed view 不受影响。
+
+### Consequences
+
+无需数据库、额外元数据文件或 UI 控件。start tag 不被应用自动写入或修改，Checkbox 切换时保持原位置；非标准值继续显示，且不校验日历有效性。
+
+### Revisit when
+
+需要时区配置、日期验证、日期编辑 UI、按 start date 排序，或多种可见性规则时。

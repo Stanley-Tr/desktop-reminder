@@ -13,7 +13,7 @@ class ReminderService {
   async load(view) {
     try {
       const document = parseReminders(await this.reminderRepository.read());
-      return getRemindersForView(document, view);
+      return getRemindersForView(document, view, formatLocalDate(this.now()));
     } catch (error) {
       console.error('Unable to load reminders.', error);
       return createEmptyReminderView();

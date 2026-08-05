@@ -71,6 +71,7 @@ Desktop Reminder 是一个运行在 Windows 11 桌面上的轻量提醒控件。
 - 应保留不支持的原始内容，不得在切换 Checkbox 时主动删除或重排；
 - 某个分组在当前视图没有事项时，不显示该分组标题。
 - 事项行中的 `[completion::...]` 是 completion metadata，不显示在提醒文字中。
+- 事项行中的 `[start::...]` 是 start metadata，不显示在提醒文字中。
 
 Completion metadata 规则：
 
@@ -79,6 +80,13 @@ Completion metadata 规则：
 - 取消完成时，删除该行全部上述标记，不保留完成历史；
 - 加载、刷新和解析不会自动添加、更新或删除标记；
 - 已存在标记不要求日期有效，也不要求位于行末。
+
+Start metadata 规则：
+
+- 仅小写 `[start::...]` 标记生效；解析时取同一行从左到右的第一个标记值作为 start date，并从提醒文字中移除全部小写 start 标记；
+- Active view 中，未完成事项无 start tag、start value 不符合 `YYYY-MM-DD`，或 start value ≤ Windows 本地当天日期时显示；标准格式且值 > 当天时隐藏；
+- Completed view 不检查 start date；
+- 应用不自动添加、更新或删除 start tag；Checkbox 切换保留 start tag 原位置。
 
 ### 3.4 Active view
 
@@ -124,6 +132,7 @@ Completion metadata 规则：
 - 不监听文件变更。
 - 用户保存文件后，通过 `Reload reminders` 手动刷新卡片。
 - Checkbox 操作写入成功后立即刷新，不需要手动 Reload。
+- Active view 每次加载或刷新时按 Windows 本地当天日期重新计算 start date 可见性。
 
 ### 3.8 外观配置
 

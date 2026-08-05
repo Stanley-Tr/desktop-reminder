@@ -21,26 +21,30 @@ function parseReminders(markdown) {
         expectedCompleted: itemMatch[1].toLowerCase() === 'x'
       },
       group: currentGroup,
-      text: removeCompletionMarkers(itemMatch[2]),
-      completed: itemMatch[1].toLowerCase() === 'x'
+      text: removeMetadataMarkers(itemMatch[2]),
+      completed: itemMatch[1].toLowerCase() === 'x',
+      startDate: extractStartDate(itemMatch[2])
     });
   });
 
   return { lines, items };
 }
 
-function getRemindersForView(document, view) {
+function getRemindersForView(document, view, today) {
   if (view !== 'active' && view !== 'completed') {
     throw new RangeError(`Unsupported reminder view: ${view}`);
   }
 
   const completed = view === 'completed';
+  if (!completed && (typeof today !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(today))) {
+    throw new TypeError('Active reminder view requires a local date in YYYY-MM-DD format.');
+  }
   const groups = [];
   const ungroupedItems = [];
   const groupsByName = new Map();
 
   for (const item of document.items) {
-    if (item.completed !== completed) {
+    if (item.completed !== completed || (!completed && shouldHideFromActiveView(item, today))) {
       continue;
     }
 
@@ -93,7 +97,14 @@ function toggleReminder(document, reference, completionDate) {
 }
 
 function removeCompletionMarkers(text) {
-  const markerPattern = /\[completion::[^\]]*\]/g;
+  return removeMarkers(text, /\[completion::[^\]]*\]/g);
+}
+
+function removeMetadataMarkers(text) {
+  return removeMarkers(removeCompletionMarkers(text), /\[start::[^\]]*\]/g);
+}
+
+function removeMarkers(text, markerPattern) {
   const parts = text.split(markerPattern);
 
   if (parts.length === 1) {
@@ -111,6 +122,17 @@ function removeCompletionMarkers(text) {
   }
 
   return cleanedText.replace(/[ \t]+$/, '');
+}
+
+function extractStartDate(text) {
+  const match = /\[start::([^\]]*)\]/.exec(text);
+  return match ? match[1] : null;
+}
+
+function shouldHideFromActiveView(item, today) {
+  return typeof item.startDate === 'string'
+    && /^\d{4}-\d{2}-\d{2}$/.test(item.startDate)
+    && item.startDate > today;
 }
 
 function appendCompletionMarker(text, completionDate) {

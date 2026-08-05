@@ -379,3 +379,29 @@
 
 - 卡片正常显示事项；
 - 文件内容不自动写入 completion metadata。
+
+## 12. Start date metadata
+
+### AT-32：Active view start date 过滤
+
+**Steps**
+
+1. 在 `reminders.md` 添加以下未完成事项：
+   ```text
+   - [ ] No start date
+   - [ ] Available today [start::YYYY-MM-DD]
+   - [ ] Available later [start::2099-01-01]
+   - [ ] Invalid start value [start::invalid]
+   ```
+   将 `YYYY-MM-DD` 替换为 Windows 本地当天日期。
+2. 执行 `Reload reminders` 并检查 Active view。
+3. 切换到 Completed view，并添加或检查一条带未来 start tag 的已完成事项。
+4. 完成一条带 start tag 的未完成事项并检查文件。
+
+**Expected**
+
+- Active view 显示无 start tag、当天 start tag 和非标准 start value 的事项；
+- Active view 隐藏未来标准 start date 的事项；
+- 所有小写 `[start::...]` 标记不显示在任务文字中；
+- Completed view 显示带未来 start tag 的已完成事项；
+- Checkbox 完成后，start tag 保持原位置，completion metadata 写入行末。
