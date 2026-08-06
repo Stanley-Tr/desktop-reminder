@@ -90,6 +90,16 @@ if (!hasSingleInstanceLock) {
     ipcMain.handle('reminders:toggle', (_event, view, reference) => (
       reminderService.toggle(validateView(view), validateReminderReference(reference))
     ));
+    ipcMain.handle('reminders:toggle-main-task', (_event, view, reference, confirmed) => {
+      if (typeof confirmed !== 'boolean') {
+        throw new TypeError('Main task confirmation must be a boolean.');
+      }
+      return reminderService.toggleMainTask(
+        validateView(view),
+        validateReminderReference(reference),
+        confirmed
+      );
+    });
     ipcMain.handle('reminders:change-view', (_event, view) => {
       changeView(view);
       return currentView;

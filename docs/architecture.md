@@ -108,7 +108,8 @@ DesktopReminder/
 - 提取 start metadata，并生成不含 start 或 completion metadata 的可见事项文字；
 - 保留原始行与稳定的行定位信息；
 - 根据 Application layer 显式传入的本地日期生成 Active / Completed view model；
-- 在内存中切换指定 Checklist 行状态；
+- 在内存中切换指定 Checklist 行状态；恢复已完成任务树中的 sub-task 时，同时恢复其 main-task；
+- 识别连续一级 sub-task、构建 main-task 聚合 view model，并计算 main-task 的批量关闭文本；
 - 序列化时保留未知行、顺序和换行风格。
 
 它不得直接访问文件系统或 Electron API。
@@ -131,6 +132,8 @@ DesktopReminder/
 - 加载提醒；
 - 将 Windows 本地当天日期传入 Active view 构建；
 - 切换事项完成状态；
+- 恢复已完成任务树中的 sub-task 时，通过同一受控 sub-task reference 关闭其 main-task；
+- 在确认前检查未完成 sub-task 数量，并在确认后重新读取、验证 main-task reference 后执行批量关闭；
 - 切换视图所需数据；
 - 调用 Repository 持久化；
 - 写入失败时重新加载磁盘状态。
@@ -218,6 +221,7 @@ Renderer 不得直接访问文件、启动进程或自行决定文件路径。
 ```text
 reminders.load(view)
 reminders.toggle(itemReference)
+reminders.toggleMainTask(view, itemReference, confirmed)
 reminders.changeView(view)
 settings.reload()
 app.openReminderEditor()

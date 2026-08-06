@@ -34,6 +34,49 @@ test('reminder service reloads actual disk content after a write failure', async
   }
 });
 
+test('main task closure requires confirmation for two unfinished sub-tasks', async () => {
+  const repository = createReminderRepository([
+    '- [ ] Main',
+    '    - [ ] First child',
+    '    - [ ] Second child'
+  ].join('\n'));
+  const service = new ReminderService(repository, () => new Date(2026, 7, 4));
+  const main = (await service.load('active')).ungroupedItems[0];
+
+  assert.deepEqual(
+    await service.toggleMainTask('active', main.reference, false),
+    { confirmationRequired: true }
+  );
+  assert.equal(repository.content, '- [ ] Main\n    - [ ] First child\n    - [ ] Second child');
+
+  const result = await service.toggleMainTask('active', main.reference, true);
+  assert.equal(repository.content, [
+    '- [x] Main [completion::2026-08-04]',
+    '    - [x] First child [completion::2026-08-04]',
+    '    - [x] Second child [completion::2026-08-04]'
+  ].join('\n'));
+  assert.deepEqual(result.ungroupedItems, []);
+});
+
+test('main task closure reloads actual disk content after a write failure', async () => {
+  const repository = createReminderRepository('- [ ] Main\n    - [ ] Child');
+  repository.write = async () => {
+    repository.content = '- [x] Changed outside app\n    - [x] Child';
+    throw new Error('write failed');
+  };
+  const service = new ReminderService(repository);
+  const main = (await service.load('active')).ungroupedItems[0];
+  const error = console.error;
+  console.error = () => {};
+
+  try {
+    const result = await service.toggleMainTask('active', main.reference, false);
+    assert.deepEqual(result.ungroupedItems, []);
+  } finally {
+    console.error = error;
+  }
+});
+
 test('settings service returns defaults when its JSON store cannot load settings', async () => {
   const service = new SettingsService({
     read: async () => {

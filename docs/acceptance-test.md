@@ -405,3 +405,34 @@
 - 所有小写 `[start::...]` 标记不显示在任务文字中；
 - Completed view 显示带未来 start tag 的已完成事项；
 - Checkbox 完成后，start tag 保持原位置，completion metadata 写入行末。
+
+## 13. Nested Task aggregation
+
+### AT-33：Active 与 Completed 任务树
+
+**Steps**
+
+1. 添加一个未完成 main-task，后接已完成、当天 start 和 future start 的 Tab 或 4 空格 sub-task。
+2. `Reload reminders`，检查 Active view。
+3. 关闭 main-task 后切换 Completed view。
+
+**Expected**
+
+- Active view 显示完整树，包括已完成和 future sub-task；
+- 关闭后 Active view 不再显示该树，Completed view 显示完整树；
+- main-task 未完成时，已完成 sub-task 不在 Completed view 单独显示。
+
+### AT-34：整体关闭确认与恢复
+
+**Steps**
+
+1. 为未完成 main-task 配置 2 个未完成 sub-task，点击 main-task Checkbox。
+2. 选择 `Cancel`，检查文件。
+3. 再次点击并选择 `Confirm`，检查文件。
+4. 在 Completed view 点击一个 sub-task Checkbox。
+
+**Expected**
+
+- 确认框阻止卡片其余交互；`Cancel` 不写入；
+- `Confirm` 将 main-task 与原本未完成 sub-task 写为完成，使用相同 completion 日期；已完成 sub-task 原样保留；
+- 恢复 sub-task 时，同时恢复 main-task；其他 sub-task 不变。

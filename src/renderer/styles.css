@@ -158,6 +158,73 @@ h2 {
   user-select: text;
 }
 
+.reminder-item.main-task {
+  font-weight: 650;
+}
+
+.reminder-item.sub-task {
+  margin-left: calc(var(--checkbox-size) + var(--checkbox-text-spacing));
+}
+
+.confirmation-overlay {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: var(--outer-padding);
+  border-radius: var(--corner-radius);
+  background: rgba(34, 50, 72, 0.28);
+  -webkit-app-region: no-drag;
+}
+
+.confirmation-dialog {
+  box-sizing: border-box;
+  width: min(100%, 300px);
+  margin: 0;
+  padding: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  border-radius: calc(var(--corner-radius) - 4px);
+  background: rgba(244, 248, 253, 0.98);
+  box-shadow: 0 18px 45px rgba(44, 67, 99, 0.26);
+  -webkit-app-region: no-drag;
+}
+
+.confirmation-dialog p {
+  margin: 0;
+  line-height: 1.4;
+}
+
+.confirmation-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.confirmation-actions button {
+  min-height: 34px;
+  padding: 7px 14px;
+  border: 1px solid rgba(58, 82, 118, 0.14);
+  border-radius: 999px;
+  background: rgba(244, 248, 253, 1);
+  color: #29405f;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+}
+
+.confirmation-actions .confirm {
+  border-color: var(--checkbox-accent-color);
+  background: var(--checkbox-accent-color);
+  color: white;
+}
+
+.confirmation-actions button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
 .empty-state {
   -webkit-app-region: drag;
 }

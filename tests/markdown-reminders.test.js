@@ -3,6 +3,7 @@ const test = require('node:test');
 const {
   getRemindersForView,
   parseReminders,
+  toggleMainTask,
   toggleReminder
 } = require('../src/domain/markdown-reminders');
 
@@ -163,4 +164,113 @@ test('removes all completion markers when restoring an item', () => {
 test('handles empty documents and documents without checklist items', () => {
   assert.deepEqual(parseReminders('').items, []);
   assert.deepEqual(parseReminders('## Group\nparagraph').items, []);
+});
+
+test('parses only contiguous tab or four-space sub-tasks into a task tree', () => {
+  const document = parseReminders([
+    '- [ ] Main',
+    '\t- [ ] Tab child',
+    '    - [x] Space child',
+    '',
+    '  - [ ] Two-space standalone',
+    '        - [ ] Eight-space standalone'
+  ].join('\n'));
+
+  assert.equal(document.taskTrees.length, 1);
+  assert.deepEqual(
+    document.taskTrees[0].children.map((item) => item.text),
+    ['Tab child', 'Space child']
+  );
+  assert.deepEqual(
+    getRemindersForView(document, 'active', '2026-08-05').ungroupedItems.map((item) => item.text),
+    ['Main', 'Tab child', 'Space child', 'Two-space standalone', 'Eight-space standalone']
+  );
+});
+
+test('shows whole active tree only when a child is available or all children are complete', () => {
+  const document = parseReminders([
+    '- [ ] Available main [start::2099-01-01]',
+    '    - [x] Done child',
+    '    - [ ] Future child [start::2026-08-06]',
+    '- [ ] Finished children main',
+    '    - [x] Done child'
+  ].join('\n'));
+
+  assert.deepEqual(
+    getRemindersForView(document, 'active', '2026-08-05').ungroupedItems.map((item) => item.text),
+    ['Finished children main', 'Done child']
+  );
+
+  const availableDocument = parseReminders([
+    '- [ ] Main',
+    '    - [x] Done child',
+    '    - [ ] Available child [start::2026-08-05]',
+    '    - [ ] Future child [start::2026-08-06]'
+  ].join('\n'));
+  const items = getRemindersForView(availableDocument, 'active', '2026-08-05').ungroupedItems;
+  assert.deepEqual(items.map((item) => item.text), ['Main', 'Done child', 'Available child', 'Future child']);
+  assert.deepEqual(items.map((item) => item.taskType), ['main-task', 'sub-task', 'sub-task', 'sub-task']);
+});
+
+test('shows completed task trees only after main task is complete', () => {
+  const source = [
+    '- [ ] Open main',
+    '    - [x] Completed child',
+    '- [x] Closed main',
+    '    - [ ] Open child'
+  ].join('\n');
+  const document = parseReminders(source);
+
+  assert.deepEqual(
+    getRemindersForView(document, 'completed').ungroupedItems.map((item) => item.text),
+    ['Closed main', 'Open child']
+  );
+});
+
+test('closes a main task and unfinished direct children with one completion date', () => {
+  const source = [
+    '- [ ] Main [completion::old]',
+    '    - [x] Done child [completion::2026-08-01]',
+    '    - [ ] Open child [completion::old]',
+    '    - [ ] Other child'
+  ].join('\r\n');
+  const document = parseReminders(source);
+
+  assert.equal(
+    toggleMainTask(document, document.taskTrees[0].main.reference, '2026-08-05'),
+    [
+      '- [x] Main [completion::2026-08-05]',
+      '    - [x] Done child [completion::2026-08-01]',
+      '    - [x] Open child [completion::2026-08-05]',
+      '    - [x] Other child [completion::2026-08-05]'
+    ].join('\r\n')
+  );
+});
+
+test('restores only completed main task without restoring its children', () => {
+  const source = '- [x] Main [completion::2026-08-05]\n    - [x] Child [completion::2026-08-05]';
+  const document = parseReminders(source);
+
+  assert.equal(
+    toggleMainTask(document, document.taskTrees[0].main.reference, '2026-08-06'),
+    '- [ ] Main\n    - [x] Child [completion::2026-08-05]'
+  );
+});
+
+test('restores a completed main task when restoring one of its completed sub-tasks', () => {
+  const source = [
+    '- [x] Main [completion::2026-08-05]',
+    '    - [x] Reopened child [completion::2026-08-05]',
+    '    - [x] Other child [completion::2026-08-05]'
+  ].join('\n');
+  const document = parseReminders(source);
+
+  assert.equal(
+    toggleReminder(document, document.taskTrees[0].children[0].reference),
+    [
+      '- [ ] Main',
+      '    - [ ] Reopened child',
+      '    - [x] Other child [completion::2026-08-05]'
+    ].join('\n')
+  );
 });

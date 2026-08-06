@@ -333,3 +333,21 @@ AT-06 仍未通过，v0.1 不得标记为完成。若重新处理，必须先获
 ### Revisit when
 
 需要时区配置、日期验证、日期编辑 UI、按 start date 排序，或多种可见性规则时。
+
+---
+
+## D-018：main-task 是嵌套 Task 的整体关闭边界
+
+**Status:** Accepted
+
+### Decision
+
+紧邻顶格 main-task 的一级 Tab 或 4 空格缩进 Checklist 行组成任务树。main-task 决定 Completed view 中整棵树的出现；关闭未完成 main-task 时，同时完成原本未完成的直接 sub-task。
+
+### Consequences
+
+子任务可以独立完成或恢复；恢复已完成任务树中的 sub-task 时，同时恢复 main-task，其他 sub-task 不变。具有 2 个或更多未完成子任务的整体关闭需要 Renderer 自定义确认；确认后 Application service 重新读取并校验受控 main-task reference。
+
+### Revisit when
+
+需要多级子任务、自动父级状态推导、进度百分比或跨树依赖时。

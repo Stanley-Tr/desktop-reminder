@@ -66,6 +66,8 @@ Desktop Reminder 是一个运行在 Windows 11 桌面上的轻量提醒控件。
 - `## ` 开头的二级标题表示分组；
 - `- [ ] ` 表示未完成事项；
 - `- [x] ` 和 `- [X] ` 表示已完成事项；
+- 顶格 Checklist 行后连续的 Tab 或 4 个空格缩进 Checklist 行是该行的一级 sub-task；空行、标题、其他内容或下一个顶格 Checklist 行结束该任务树；
+- 2 个或 8 个空格、多级缩进、或没有紧邻顶格 Checklist 行的缩进 Checklist 行仍按独立 Task 处理；
 - 空行忽略；
 - 其他内容不显示；
 - 应保留不支持的原始内容，不得在切换 Checkbox 时主动删除或重排；
@@ -88,12 +90,20 @@ Start metadata 规则：
 - Completed view 不检查 start date；
 - 应用不自动添加、更新或删除 start tag；Checkbox 切换保留 start tag 原位置。
 
+嵌套 Task 规则：
+
+- 未完成 main-task 的 Active view 可见性仅取决于 sub-task：存在未完成且非 future 的 sub-task 时显示；全部 sub-task 已完成时也显示，以便关闭整体；
+- Active view 中可见的任务树始终显示 main-task 与全部直接 sub-task，包括已完成和 future sub-task；main-task 自身的 start metadata 不参与此判定；
+- Completed view 仅在 main-task 已完成时显示完整任务树；main-task 未完成时，其中已完成的 sub-task 不单独显示；
+- sub-task Checkbox 只切换该行；但在已完成任务树中恢复已完成 sub-task 时，同时恢复 main-task，其他 sub-task 不变。点击未完成 main-task 时，main-task 与全部原本未完成 sub-task 一起完成；2 个或更多未完成 sub-task 时先确认。点击已完成 main-task 时只恢复 main-task；
+- 本次整体关闭中变为完成的行使用同一 Windows 本地日期写入 completion metadata，原本已完成的 sub-task 保持不变。
+
 ### 3.4 Active view
 
 - 每次启动默认进入 Active view。
-- 仅显示未完成事项。
+- 独立 Task 仅显示未完成事项；任务树按“嵌套 Task 规则”显示。
 - 只有 Checkbox 可点击，点击文字不切换状态。
-- 点击 Checkbox 后：
+- 点击独立 Task Checkbox 后：
   1. 将对应 Markdown 行从 `- [ ]` 改为 `- [x]`，并写入当天的 completion metadata；
   2. 以 UTF-8 保存文件；
   3. 写入成功后立即从当前视图隐藏事项。
@@ -101,9 +111,9 @@ Start metadata 规则：
 ### 3.5 Completed view
 
 - 通过右键菜单或卡片内的 `Show completed items` 进入。
-- 当前卡片仅显示已完成事项。
+- 当前卡片显示已完成独立 Task 与已完成 main-task 的完整任务树。
 - 菜单项变为 `Show active items`。
-- 点击已完成事项的 Checkbox 后：
+- 点击已完成独立 Task Checkbox 后：
   1. 将 `- [x]` 或 `- [X]` 改为 `- [ ]`，并删除该行 completion metadata；
   2. 保存文件；
   3. 事项立即从 Completed view 消失。

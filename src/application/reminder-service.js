@@ -1,6 +1,8 @@
 const {
   getRemindersForView,
   parseReminders,
+  countUnfinishedSubtasks,
+  toggleMainTask,
   toggleReminder
 } = require('../domain/markdown-reminders');
 
@@ -30,6 +32,23 @@ class ReminderService {
     } catch (error) {
       console.error('Unable to toggle reminder.', error);
       return this.load(view);
+    }
+
+    return this.load(view);
+  }
+
+  async toggleMainTask(view, reference, confirmed) {
+    try {
+      const document = parseReminders(await this.reminderRepository.read());
+      const unfinishedSubtaskCount = countUnfinishedSubtasks(document, reference);
+      if (!confirmed && !reference.expectedCompleted && unfinishedSubtaskCount >= 2) {
+        return { confirmationRequired: true };
+      }
+
+      const updatedMarkdown = toggleMainTask(document, reference, formatLocalDate(this.now()));
+      await this.reminderRepository.write(updatedMarkdown);
+    } catch (error) {
+      console.error('Unable to toggle main task.', error);
     }
 
     return this.load(view);

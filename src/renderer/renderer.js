@@ -56,6 +56,7 @@ async function loadReminders() {
 
 function renderReminders(reminderView) {
   content.replaceChildren();
+  document.querySelector('.confirmation-overlay')?.remove();
 
   for (const item of reminderView.ungroupedItems) {
     content.append(createReminderItem(item));
@@ -86,7 +87,7 @@ function updateViewToggle() {
 
 function createReminderItem(item) {
   const label = document.createElement('label');
-  label.className = 'reminder-item';
+  label.className = `reminder-item${item.taskType ? ` ${item.taskType}` : ''}`;
 
   const checkbox = document.createElement('input');
   checkbox.type = 'checkbox';
@@ -94,6 +95,11 @@ function createReminderItem(item) {
   checkbox.setAttribute('aria-label', `Toggle ${item.text}`);
   checkbox.addEventListener('change', async () => {
     checkbox.disabled = true;
+    if (item.taskType === 'main-task') {
+      await handleMainTaskToggle(item);
+      return;
+    }
+
     const reminderView = await reminderApi.reminders.toggle(currentView, item.reference);
     renderReminders(reminderView);
   });
@@ -103,6 +109,54 @@ function createReminderItem(item) {
 
   label.append(checkbox, text);
   return label;
+}
+
+async function handleMainTaskToggle(item) {
+  const result = await reminderApi.reminders.toggleMainTask(currentView, item.reference, false);
+  if (result.confirmationRequired) {
+    showMainTaskConfirmation(item);
+    return;
+  }
+  renderReminders(result);
+}
+
+function showMainTaskConfirmation(item) {
+  const overlay = document.createElement('div');
+  overlay.className = 'confirmation-overlay';
+  overlay.setAttribute('role', 'dialog');
+  overlay.setAttribute('aria-modal', 'true');
+  overlay.setAttribute('aria-labelledby', 'confirmation-title');
+
+  const dialog = document.createElement('section');
+  dialog.className = 'confirmation-dialog';
+  const title = document.createElement('h2');
+  title.id = 'confirmation-title';
+  title.textContent = 'Complete task?';
+  const message = document.createElement('p');
+  message.textContent = `This will complete ${item.text} and its unfinished sub-tasks.`;
+  const actions = document.createElement('div');
+  actions.className = 'confirmation-actions';
+  const cancel = document.createElement('button');
+  cancel.type = 'button';
+  cancel.textContent = 'Cancel';
+  const confirm = document.createElement('button');
+  confirm.type = 'button';
+  confirm.className = 'confirm';
+  confirm.textContent = 'Confirm';
+
+  cancel.addEventListener('click', () => loadReminders());
+  confirm.addEventListener('click', async () => {
+    cancel.disabled = true;
+    confirm.disabled = true;
+    const reminderView = await reminderApi.reminders.toggleMainTask(currentView, item.reference, true);
+    renderReminders(reminderView);
+  });
+
+  actions.append(cancel, confirm);
+  dialog.append(title, message, actions);
+  overlay.append(dialog);
+  document.querySelector('#card').append(overlay);
+  confirm.focus();
 }
 
 function createEmptyState() {

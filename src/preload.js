@@ -4,6 +4,9 @@ contextBridge.exposeInMainWorld('desktopReminder', {
   reminders: {
     load: (view) => ipcRenderer.invoke('reminders:load', view),
     toggle: (view, reference) => ipcRenderer.invoke('reminders:toggle', view, reference),
+    toggleMainTask: (view, reference, confirmed) => (
+      ipcRenderer.invoke('reminders:toggle-main-task', view, reference, confirmed)
+    ),
     changeView: (view) => ipcRenderer.invoke('reminders:change-view', view)
   },
   settings: {
