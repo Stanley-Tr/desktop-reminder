@@ -109,7 +109,11 @@ After saving, use `Reload settings`.
 npm test
 ```
 
-The `node:test` suite covers the Stage 2 pure Domain logic. Windows and Electron integration must be checked using:
+`npm test` first runs `node:test` for pure Domain / Application / Infrastructure logic, then runs Playwright Electron tests for stable Renderer, Preload, and IPC flows. The tests use temporary data and do not modify `data/` or download any browser. Exit any running Desktop Reminder instance before running this command.
+
+On Playwright failure, local screenshot and trace diagnostics are kept in ignored `test-results/`.
+
+Windows Shell integration still requires:
 
 ```text
 docs/acceptance-test.md

@@ -222,7 +222,6 @@ Tray icon 单击不执行操作。
 - 自定义滚动条；
 - React、Vue、TypeScript 或数据库；
 - 打包、安装、自动启动和自动升级；
-- Electron UI 自动化测试。
 
 ## 6. 产品级完成标准
 
@@ -234,6 +233,6 @@ Tray icon 单击不执行操作。
 - Notepad++ 编辑与手动 Reload 可用；
 - 位置、尺寸和外观配置可以保存与恢复；
 - 单实例和 Exit 行为正确；
-- 自动测试通过；
+- `npm test` 的 `node:test` 与 Playwright Electron 自动测试通过；Playwright 只使用项目 Electron，不自动下载浏览器；
 - 手工验收清单全部完成；
 - README、Architecture、Decisions 和迭代文档与实现一致。

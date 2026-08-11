@@ -1,0 +1,176 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs/promises');
+const os = require('node:os');
+const path = require('node:path');
+const { _electron: electron, expect, test } = require('@playwright/test');
+
+const projectDirectory = path.resolve(__dirname, '..', '..');
+const electronExecutable = require('electron');
+
+let application;
+let dataDirectory;
+let window;
+
+test.beforeEach(async () => {
+  dataDirectory = await fs.mkdtemp(path.join(os.tmpdir(), 'desktop-reminder-playwright-'));
+  await writeFixtureData(dataDirectory);
+
+  try {
+    application = await electron.launch({
+      executablePath: electronExecutable,
+      args: [projectDirectory],
+      env: {
+        ...process.env,
+        DESKTOP_REMINDER_DATA_DIR: dataDirectory
+      }
+    });
+    window = await application.firstWindow({ timeout: 10_000 });
+  } catch (error) {
+    await application?.close();
+    throw new Error(
+      'Desktop Reminder did not start. Exit any running Desktop Reminder instance before running npm test.',
+      { cause: error }
+    );
+  }
+
+  await window.locator('#content').waitFor();
+});
+
+test.afterEach(async () => {
+  if (application) {
+    await application.close();
+    application = null;
+  }
+
+  if (dataDirectory) {
+    await fs.rm(dataDirectory, { recursive: true, force: true });
+    dataDirectory = null;
+  }
+});
+
+test('renders only active items and hides inline metadata', async () => {
+  await expect(window.getByRole('heading', { name: 'Work' })).toBeVisible();
+  await expect(window.getByText('Active item', { exact: true })).toBeVisible();
+  await expect(window.getByText('Future item', { exact: true })).toHaveCount(0);
+  await expect(window.getByText('[start::2020-01-01]', { exact: true })).toHaveCount(0);
+  await expect(window.getByText('[completion::old]', { exact: true })).toHaveCount(0);
+});
+
+test('toggles an independent item and persists its completed state', async () => {
+  const activeCheckbox = window.getByLabel('Toggle Active item');
+  await activeCheckbox.check();
+
+  await expect(window.getByText('Active item', { exact: true })).toHaveCount(0);
+  await expect.poll(async () => fs.readFile(path.join(dataDirectory, 'reminders.md'), 'utf8'))
+    .toMatch(/- \[x\] Active item \[start::2020-01-01\] \[completion::\d{4}-\d{2}-\d{2}\]/);
+
+  await window.getByRole('button', { name: 'Show completed items' }).click();
+  await expect(window.getByText('Active item', { exact: true })).toBeVisible();
+
+  await window.getByLabel('Toggle Active item').uncheck();
+  await expect(window.getByText('Active item', { exact: true })).toHaveCount(0);
+  await expect.poll(async () => fs.readFile(path.join(dataDirectory, 'reminders.md'), 'utf8'))
+    .toContain('- [ ] Active item [start::2020-01-01]');
+});
+
+test('requires confirmation to close a main task and restores its tree from a child', async () => {
+  await window.getByLabel('Toggle Project').check();
+
+  const confirmation = window.getByRole('dialog', { name: 'Complete task?' });
+  await expect(confirmation).toBeVisible();
+  await confirmation.getByRole('button', { name: 'Cancel' }).click();
+  await expect(confirmation).toHaveCount(0);
+  await assertProjectState('- [ ] Project', '- [ ] First child', '- [ ] Second child');
+
+  await window.getByLabel('Toggle Project').check();
+  await confirmation.getByRole('button', { name: 'Confirm' }).click();
+  await expect(window.getByText('Project', { exact: true })).toHaveCount(0);
+
+  await window.getByRole('button', { name: 'Show completed items' }).click();
+  await expect(window.getByText('Project', { exact: true })).toBeVisible();
+  await window.getByLabel('Toggle First child').uncheck();
+
+  await window.getByRole('button', { name: 'Show active items' }).click();
+  await expect(window.getByText('Project', { exact: true })).toBeVisible();
+  await assertProjectState('- [ ] Project', '- [ ] First child', '- [x] Second child');
+});
+
+test('refreshes Renderer after reminder and settings events', async () => {
+  await fs.writeFile(
+    path.join(dataDirectory, 'reminders.md'),
+    '## Updated\n- [ ] Reloaded item\n',
+    'utf8'
+  );
+  await application.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()[0].webContents.send('reminders:changed');
+  });
+  await expect(window.getByText('Reloaded item', { exact: true })).toBeVisible();
+
+  const settingsPath = path.join(dataDirectory, 'settings.json');
+  const settings = JSON.parse(await fs.readFile(settingsPath, 'utf8'));
+  settings.window.backgroundColor = '#123456';
+  await fs.writeFile(settingsPath, `${JSON.stringify(settings, null, 2)}\n`, 'utf8');
+
+  await window.evaluate(() => window.desktopReminder.settings.reload());
+  await expect.poll(() => window.locator('html').evaluate((element) => (
+    element.style.getPropertyValue('--background-color')
+  ))).toBe('#123456');
+});
+
+async function assertProjectState(...expectedLines) {
+  const markdown = await fs.readFile(path.join(dataDirectory, 'reminders.md'), 'utf8');
+  for (const expectedLine of expectedLines) {
+    assert.match(markdown, new RegExp(escapeRegularExpression(expectedLine)));
+  }
+}
+
+function escapeRegularExpression(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+async function writeFixtureData(directory) {
+  await fs.writeFile(path.join(directory, 'reminders.md'), [
+    '## Work',
+    '- [ ] Active item [start::2020-01-01]',
+    '- [ ] Future item [start::2099-01-01]',
+    '- [x] Completed item [completion::old]',
+    '- [ ] Project',
+    '    - [ ] First child',
+    '    - [ ] Second child',
+    ''
+  ].join('\n'), 'utf8');
+
+  await fs.writeFile(path.join(directory, 'settings.json'), `${JSON.stringify({
+    window: {
+      defaultWidth: 360,
+      defaultHeight: 480,
+      minimumWidth: 260,
+      minimumHeight: 180,
+      initialPosition: 'bottom-right',
+      screenMargin: 24,
+      backgroundColor: '#DCE6F2',
+      backgroundOpacity: 0.45,
+      cornerRadius: 24,
+      outerPadding: 18
+    },
+    text: {
+      fontFamily: 'Segoe UI',
+      itemFontSize: 15,
+      itemColor: '#40516B',
+      groupFontSize: 17,
+      groupColor: '#29405F',
+      groupFontWeight: 650
+    },
+    layout: { groupSpacing: 18, itemSpacing: 8, checkboxTextSpacing: 10 },
+    checkbox: { size: 18, accentColor: '#4A79B8', hoverColor: '#315F9E' },
+    emptyState: {
+      activeTitle: 'All done',
+      activeMessage: 'No active reminders',
+      completedTitle: 'No completed items',
+      completedMessage: 'There are no completed reminders'
+    },
+    editor: { command: 'C:\\Notepad++\\notepad++.exe' },
+    shortcut: { show: 'F24' }
+  }, null, 2)}\n`, 'utf8');
+  await fs.writeFile(path.join(directory, 'state.json'), '{}\n', 'utf8');
+}

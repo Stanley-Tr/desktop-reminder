@@ -62,4 +62,4 @@ Follow `docs/architecture.md`. In particular:
 
 ## Project Validation
 
-Test pure deterministic domain logic with `node:test` and `assert`. For runnable Electron changes, perform the runtime validation required by the task and its authoritative documents using tooling already available in the repository or execution environment. Do not install or add validation tooling, or broaden validation scope, without approval. Perform applicable Electron and Windows manual checks against `docs\acceptance-test.md`.
+Test pure deterministic domain logic with `node:test` and `assert`; test stable Renderer, Preload, and IPC flows with the existing Playwright Electron suite. `npm test` runs both suites. Playwright must use the project Electron and must not download Chromium, Firefox, or WebKit unless the user explicitly approves the download. For runnable Electron changes, perform the runtime validation required by the task and its authoritative documents. Perform applicable Windows Shell manual checks against `docs\acceptance-test.md`.

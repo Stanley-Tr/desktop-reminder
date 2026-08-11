@@ -1,6 +1,6 @@
 # Desktop Reminder 手工验收清单
 
-> 自动测试不替代本清单。本清单主要验证 Electron 与 Windows 11 集成行为。
+> `npm test` 自动覆盖纯逻辑及稳定的 Electron Renderer / Preload / IPC 流程，但不替代本清单。本清单主要验证 Windows Shell 集成：Tray、Taskbar、`Win + D`、`Alt + Tab`、无边框拖动和缩放。运行自动测试前，先通过 `Exit` 关闭日常 Desktop Reminder 实例。
 
 ## 1. 环境准备
 

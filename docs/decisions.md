@@ -183,11 +183,11 @@ v1 只处理主显示器，保存简单的 `x`、`y`、`width`、`height`。
 
 ### Decision
 
-使用 Node.js 内置 `node:test` 和 `assert` 测试 parser、状态切换、配置合并和窗口边界等纯逻辑。Tray、Taskbar、无边框窗口、静默启动等通过手工验收。
+使用 Node.js 内置 `node:test` 和 `assert` 测试 parser、状态切换、配置合并和窗口边界等纯逻辑。使用 `@playwright/test` 启动项目已安装的 Electron，测试 Renderer、Preload 与 IPC 的稳定用户流程；测试通过进程级 `DESKTOP_REMINDER_DATA_DIR` 使用临时数据副本。Playwright 不自动下载浏览器；任何浏览器下载必须先由用户明确决定。Tray、Taskbar、无边框窗口、`Win + D`、`Alt + Tab` 和静默启动等 Windows Shell 行为通过手工验收。
 
 ### Consequences
 
-保护高回归风险逻辑，不为 Windows UI 自动化引入过重工具。
+保护高回归风险逻辑和稳定 UI 流程，同时不为 Windows Shell 自动化引入额外工具或浏览器下载。
 
 ---
 

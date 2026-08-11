@@ -39,12 +39,13 @@ if (!hasSingleInstanceLock) {
   app.whenReady().then(async () => {
     app.setAppUserModelId('com.desktopreminder.app');
 
-    const reminderPath = path.join(__dirname, '..', 'data', 'reminders.md');
+    const dataDirectory = resolveDataDirectory();
+    const reminderPath = path.join(dataDirectory, 'reminders.md');
     reminderService = new ReminderService(new FileReminderRepository(reminderPath));
     settingsService = new SettingsService(
-      new JsonStore(path.join(__dirname, '..', 'data', 'settings.json'))
+      new JsonStore(path.join(dataDirectory, 'settings.json'))
     );
-    const stateStore = new JsonStore(path.join(__dirname, '..', 'data', 'state.json'));
+    const stateStore = new JsonStore(path.join(dataDirectory, 'state.json'));
     const settings = await settingsService.load();
     externalEditor = new ExternalEditor({
       command: settings.editor.command,
@@ -169,6 +170,13 @@ if (!hasSingleInstanceLock) {
     console.error(`Unable to register show shortcut: ${accelerator}`);
     return false;
   }
+}
+
+function resolveDataDirectory() {
+  const configuredDirectory = process.env.DESKTOP_REMINDER_DATA_DIR;
+  return configuredDirectory
+    ? path.resolve(configuredDirectory)
+    : path.join(__dirname, '..', 'data');
 }
 
 function validateView(view) {

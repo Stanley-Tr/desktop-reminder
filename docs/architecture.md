@@ -21,7 +21,7 @@
 - Electron 43.x；
 - CommonJS；
 - Vanilla HTML / CSS / JavaScript；
-- Node.js built-in `node:test` 与 `assert`；
+- Node.js built-in `node:test` 与 `assert`，以及 `@playwright/test`；
 - 不使用 React、Vue、TypeScript、数据库或完整 Markdown library。
 
 Electron 的具体 patch version 由 `package-lock.json` 锁定，文档不作为 package version 的唯一信息源。
@@ -32,6 +32,7 @@ Electron 的具体 patch version 由 `package-lock.json` 锁定，文档不作�
 DesktopReminder/
 ├─ package.json
 ├─ package-lock.json
+├─ playwright.config.js
 ├─ .gitignore
 ├─ README.md
 ├─ .github/
@@ -50,6 +51,7 @@ DesktopReminder/
 │  │  └─ settings-service.js
 │  ├─ domain/
 │  │  ├─ markdown-reminders.js
+│  │  ├─ settings.js
 │  │  └─ window-bounds.js
 │  └─ infrastructure/
 │     ├─ file-reminder-repository.js
@@ -67,9 +69,13 @@ DesktopReminder/
 │  └─ state.json
 │
 ├─ tests/
+│  ├─ application-services.test.js
+│  ├─ infrastructure.test.js
 │  ├─ markdown-reminders.test.js
 │  ├─ settings.test.js
-│  └─ window-bounds.test.js
+│  ├─ window-bounds.test.js
+│  └─ e2e/
+│     └─ desktop-reminder.spec.js
 │
 └─ docs/
    ├─ product-spec.md
@@ -342,7 +348,7 @@ Checkbox 切换流程：
 
 ## 9. 测试策略
 
-使用 Node.js 内置 `node:test` 与 `assert`，避免新增测试 dependency。
+使用 Node.js 内置 `node:test` 与 `assert` 测试纯 Domain / Application / Infrastructure 逻辑；使用 `@playwright/test` 启动现有 Electron 测试稳定的 Renderer、Preload 与 IPC 用户流程。Playwright 不下载或启动其管理的 Chromium、Firefox 或 WebKit。
 
 自动测试至少覆盖：
 
@@ -356,8 +362,10 @@ Checkbox 切换流程：
 - state 的有效与无效输入；
 - 默认右下角坐标；
 - 最小尺寸和可见区域修正。
+- Active / Completed 渲染、Checkbox 持久化、future start date 隐藏、main-task 确认与恢复；
+- Renderer 对 `reminders:changed`、`settings:changed` 和 `view:changed` 的刷新。
 
-Electron 与 Windows 集成行为按照 `acceptance-test.md` 手工验证。
+Playwright 测试启动时通过仅对该子进程有效的 `DESKTOP_REMINDER_DATA_DIR` 选择临时 fixture 数据目录，日常启动不设置此变量，仍使用 `data/`。Windows Shell 集成行为（Tray、Taskbar、`Win + D`、`Alt + Tab`、无边框拖动和缩放）按照 `acceptance-test.md` 手工验证。
 
 ## 10. 已知扩展方向
 
