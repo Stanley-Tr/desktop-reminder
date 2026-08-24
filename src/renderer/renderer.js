@@ -5,7 +5,11 @@ const viewToggle = document.querySelector('#view-toggle');
 const viewMenu = document.querySelector('#view-menu');
 const moreButton = document.querySelector('#more-actions');
 const moreMenu = document.querySelector('#more-menu');
+const operationError = document.querySelector('#operation-error');
+const operationErrorMessage = document.querySelector('#operation-error-message');
+const dismissOperationErrorButton = document.querySelector('#dismiss-operation-error');
 let currentView = 'active';
+let operationErrorReference = null;
 const views = [
   { value: 'active', label: 'Active' },
   { value: 'all-open', label: 'All open' },
@@ -16,12 +20,18 @@ reminderApi.events.onSettingsChanged((settings) => {
   applySettings(settings);
   loadReminders();
 });
-reminderApi.events.onRemindersChanged(() => loadReminders());
+reminderApi.events.onRemindersChanged(async () => {
+  clearOperationError(true);
+  await loadReminders();
+});
 reminderApi.events.onViewChanged((view) => {
   currentView = view;
   updateViewToggle();
   loadReminders();
 });
+reminderApi.events.onOperationError(showOperationError);
+
+dismissOperationErrorButton.addEventListener('click', clearOperationError);
 
 editButton.addEventListener('click', async () => {
   editButton.disabled = true;
@@ -64,7 +74,7 @@ moreMenu.addEventListener('click', async (event) => {
   closeMenus();
   try {
     if (button.dataset.command === 'reload-reminders') {
-      await reminderApi.reminders.load(currentView).then(renderReminders);
+      await reminderApi.reminders.reload();
     } else if (button.dataset.command === 'reload-settings') {
       applySettings(await reminderApi.settings.reload());
       await loadReminders();
@@ -163,6 +173,9 @@ function closeMenus() {
 function createReminderItem(item) {
   const label = document.createElement('label');
   label.className = `reminder-item${item.taskType ? ` ${item.taskType}` : ''}`;
+  if (isOperationErrorTarget(item.reference)) {
+    label.classList.add('operation-error-target');
+  }
 
   const checkbox = document.createElement('input');
   checkbox.type = 'checkbox';
@@ -245,6 +258,39 @@ function createEmptyState() {
 
   emptyState.append(title, message);
   return emptyState;
+}
+
+function showOperationError(operationErrorPayload) {
+  const code = typeof operationErrorPayload?.code === 'string'
+    ? operationErrorPayload.code
+    : 'OPERATION_FAILED';
+  operationErrorReference = isReminderReference(operationErrorPayload?.reference)
+    ? operationErrorPayload.reference
+    : null;
+  const message = window.operationErrorMessages[code] || '操作失败，请检查 Terminal 日志。';
+  operationErrorMessage.textContent = `[${code}] ${message}`;
+  operationError.hidden = false;
+  loadReminders();
+}
+
+function clearOperationError(clearTarget = false) {
+  operationError.hidden = true;
+  operationErrorMessage.textContent = '';
+  if (clearTarget) {
+    operationErrorReference = null;
+  }
+}
+
+function isOperationErrorTarget(reference) {
+  return operationErrorReference !== null
+    && reference.lineNumber === operationErrorReference.lineNumber
+    && reference.expectedCompleted === operationErrorReference.expectedCompleted;
+}
+
+function isReminderReference(reference) {
+  return Number.isInteger(reference?.lineNumber)
+    && reference.lineNumber > 0
+    && typeof reference.expectedCompleted === 'boolean';
 }
 
 function viewSettingPrefix() {

@@ -3,6 +3,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('desktopReminder', {
   reminders: {
     load: (view) => ipcRenderer.invoke('reminders:load', view),
+    reload: () => ipcRenderer.invoke('reminders:reload'),
     toggle: (view, reference) => ipcRenderer.invoke('reminders:toggle', view, reference),
     toggleMainTask: (view, reference, confirmed) => (
       ipcRenderer.invoke('reminders:toggle-main-task', view, reference, confirmed)
@@ -20,7 +21,8 @@ contextBridge.exposeInMainWorld('desktopReminder', {
   events: {
     onRemindersChanged: (callback) => subscribe('reminders:changed', callback),
     onSettingsChanged: (callback) => subscribe('settings:changed', callback),
-    onViewChanged: (callback) => subscribe('view:changed', callback)
+    onViewChanged: (callback) => subscribe('view:changed', callback),
+    onOperationError: (callback) => subscribe('operation:error', callback)
   }
 });
 

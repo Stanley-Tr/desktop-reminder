@@ -4,6 +4,7 @@ const {
   getRemindersForView,
   parseReminders,
   toggleMainTask,
+  toggleRecurringReminder,
   toggleReminder
 } = require('../src/domain/markdown-reminders');
 
@@ -134,6 +135,77 @@ test('keeps uppercase start metadata as visible text', () => {
   assert.equal(document.items[0].startDate, null);
   assert.equal(document.items[0].text, 'Buy milk [Start::2026-08-10]');
   assert.equal(getRemindersForView(document, 'active', '2026-08-05').ungroupedItems.length, 1);
+});
+
+test('hides lowercase repeat metadata and preserves uppercase repeat text', () => {
+  const document = parseReminders(
+    '- [ ] Weekly review [start::2026-08-14] [repeat::week] [Repeat::week]'
+  );
+
+  assert.equal(document.items[0].text, 'Weekly review [Repeat::week]');
+});
+
+test('advances independent recurring tasks without completing them', () => {
+  const source = [
+    '- [ ] Workday [start::2026-08-14] [repeat::workday]',
+    '- [ ] Week [start::2026-08-14] [repeat::week]',
+    '- [ ] Month [start::2026-01-31] [repeat::month]'
+  ].join('\r\n');
+  const document = parseReminders(source);
+
+  assert.equal(
+    toggleRecurringReminder(document, document.items[0].reference, ['2026-08-17', '2026-08-18']),
+    [
+      '- [ ] Workday [start::2026-08-17] [repeat::workday]',
+      '- [ ] Week [start::2026-08-14] [repeat::week]',
+      '- [ ] Month [start::2026-01-31] [repeat::month]'
+    ].join('\r\n')
+  );
+  assert.equal(
+    toggleRecurringReminder(document, document.items[1].reference),
+    [
+      '- [ ] Workday [start::2026-08-14] [repeat::workday]',
+      '- [ ] Week [start::2026-08-21] [repeat::week]',
+      '- [ ] Month [start::2026-01-31] [repeat::month]'
+    ].join('\r\n')
+  );
+  assert.equal(
+    toggleRecurringReminder(document, document.items[2].reference),
+    [
+      '- [ ] Workday [start::2026-08-14] [repeat::workday]',
+      '- [ ] Week [start::2026-08-14] [repeat::week]',
+      '- [ ] Month [start::2026-02-28] [repeat::month]'
+    ].join('\r\n')
+  );
+});
+
+test('rejects ambiguous recurring metadata and task-tree recurring markers', () => {
+  const ambiguous = parseReminders(
+    '- [ ] Ambiguous [start::2026-08-14] [start::2026-08-15] [repeat::week]'
+  );
+  const tree = parseReminders('- [ ] Parent [start::2026-08-14] [repeat::week]\n    - [ ] Child');
+
+  assert.throws(
+    () => toggleRecurringReminder(ambiguous, ambiguous.items[0].reference),
+    { code: 'RECURRENCE_START_MARKER_INVALID' }
+  );
+  assert.throws(
+    () => toggleRecurringReminder(tree, tree.items[0].reference),
+    { code: 'RECURRENCE_TASK_NOT_INDEPENDENT' }
+  );
+});
+
+test('rejects invalid or exhausted workday schedules without changing the source', () => {
+  const document = parseReminders('- [ ] Workday [start::2026-08-14] [repeat::workday]');
+
+  assert.throws(
+    () => toggleRecurringReminder(document, document.items[0].reference, ['2026-08-18', '2026-08-17']),
+    { code: 'WORKDAY_SCHEDULE_INVALID' }
+  );
+  assert.throws(
+    () => toggleRecurringReminder(document, document.items[0].reference, ['2026-08-14']),
+    { code: 'WORKDAY_SCHEDULE_EXHAUSTED' }
+  );
 });
 
 test('adds one current completion marker after removing old markers and separator spaces', () => {

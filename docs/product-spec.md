@@ -90,6 +90,17 @@ Start metadata 规则：
 - Completed view 不检查 start date；
 - 应用不自动添加、更新或删除 start tag；Checkbox 切换保留 start tag 原位置。
 
+Repeat metadata 规则：
+
+- 仅小写 `[repeat::workday]`、`[repeat::week]`、`[repeat::month]` 生效，且不显示在 Task 文字中；其他大小写形式是可见普通文字。
+- Repeat 仅支持未完成的独立 Task。循环 Task 必须恰好包含一个真实日历日期的 `[start::YYYY-MM-DD]` 和一个支持的 repeat tag。
+- 点击有效循环 Task 的 Checkbox 时，Checkbox 继续保持 `- [ ]`，仅就地更新其唯一 start tag；不写入或删除 completion metadata。
+- `[repeat::week]` 将 start date 加 7 个日历日；`[repeat::month]` 推进到下一月同日，下一月无该日时取月末。
+- `[repeat::workday]` 从 `data/china-workdays.json` 取严格晚于当前 start date 的第一个中国工作日。start date 本身不要求是工作日。
+- 如果推进后的日期仍不晚于 Windows 本地当天，Task 继续显示在 Active view，用户可再次关闭以逐次追赶遗漏周期。
+- 带 repeat tag 的 main-task 或 sub-task、缺失/重复/无效 start 或 repeat tag、无效工作日表或表中无后续工作日均阻止此次写入；用户修复数据并 `Reload reminders` 后重试。
+- 已完成且带 repeat tag 的独立 Task 在 Completed view 继续按普通 Task 的恢复规则处理，不执行循环推进。
+
 嵌套 Task 规则：
 
 - 未完成 main-task 的 Active view 可见性仅取决于 sub-task：存在未完成且非 future 的 sub-task 时显示；全部 sub-task 已完成时也显示，以便关闭整体；
@@ -150,6 +161,7 @@ Start metadata 规则：
 - 用户保存文件后，通过 `Reload reminders` 手动刷新卡片。
 - Checkbox 操作写入成功后立即刷新，不需要手动 Reload。
 - Active view 每次加载或刷新时按 Windows 本地当天日期重新计算 start date 可见性。
+- `Reload reminders` 同时重新读取 `reminders.md` 与 `data/china-workdays.json`；不监听这两个文件的变更。
 
 ### 3.9 外观配置
 
@@ -212,6 +224,8 @@ Tray icon 单击不执行操作。
 
 - 不弹出错误 message box；
 - 错误通过 `console.error()` 输出，使用 `npm start` 时可在 Terminal 查看；
+- 用户直接触发的可恢复错误（Checkbox、Reload、Edit reminders）同时在卡片内显示可关闭的 inline error banner。banner 显示稳定 error code 和源码内映射的中文提示；成功 `Reload reminders` 清除当前 banner。
+- 若 operation error 包含受控 Task reference，卡片同时将该 Task 文字显示为红色加粗；关闭 banner 不清除高亮，成功 `Reload reminders` 后恢复常规样式。无 Task reference 的错误只显示 banner。
 - `settings.json` 无效时记录错误并使用内置默认值；
 - `state.json` 无效时记录错误并使用默认位置与尺寸；
 - `reminders.md` 无法读取或无有效内容时记录错误并显示空状态；
@@ -228,7 +242,8 @@ Tray icon 单击不执行操作。
 - 真正嵌入 Windows WorkerW 桌面层；
 - 自动刷新文件；
 - 文件锁、冲突检测和自动合并；
-- 每日、每周或定时自动重置；
+- 每日、每 N 天、每季度、每年或定时自动重置；
+- 其他地区、联网下载或自动维护的工作日历；
 - 多显示器适配；
 - 应用内编辑器；
 - 完整 Markdown parser；

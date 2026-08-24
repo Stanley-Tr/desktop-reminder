@@ -8,6 +8,10 @@
   </head>
   <body>
     <main class="card" id="card">
+      <div class="operation-error" id="operation-error" role="alert" hidden>
+        <span id="operation-error-message"></span>
+        <button id="dismiss-operation-error" type="button" aria-label="Dismiss error">×</button>
+      </div>
       <div class="content" id="content" aria-live="polite"></div>
       <div class="view-controls">
         <button class="card-control" id="edit-reminders" type="button">Edit</button>
@@ -26,6 +30,7 @@
         </div>
       </div>
     </main>
+    <script src="error-code-catalog.js"></script>
     <script src="renderer.js"></script>
   </body>
 </html>

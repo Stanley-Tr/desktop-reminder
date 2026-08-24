@@ -3,6 +3,7 @@ const { app, globalShortcut, ipcMain } = require('electron');
 const { ReminderService } = require('./application/reminder-service');
 const { SettingsService } = require('./application/settings-service');
 const { ExternalEditor } = require('./infrastructure/external-editor');
+const { ChinaWorkdayScheduleRepository } = require('./infrastructure/china-workday-schedule-repository');
 const { FileReminderRepository } = require('./infrastructure/file-reminder-repository');
 const { JsonStore } = require('./infrastructure/json-store');
 const { TrayManager } = require('./infrastructure/tray-manager');
@@ -41,7 +42,11 @@ if (!hasSingleInstanceLock) {
 
     const dataDirectory = resolveDataDirectory();
     const reminderPath = path.join(dataDirectory, 'reminders.md');
-    reminderService = new ReminderService(new FileReminderRepository(reminderPath));
+    reminderService = new ReminderService(
+      new FileReminderRepository(reminderPath),
+      undefined,
+      new ChinaWorkdayScheduleRepository(path.join(dataDirectory, 'china-workdays.json'))
+    );
     settingsService = new SettingsService(
       new JsonStore(path.join(dataDirectory, 'settings.json'))
     );
@@ -88,23 +93,28 @@ if (!hasSingleInstanceLock) {
 
   function registerIpcHandlers() {
     ipcMain.handle('reminders:load', (_event, view) => reminderService.load(validateView(view)));
-    ipcMain.handle('reminders:toggle', (_event, view, reference) => (
-      reminderService.toggle(validateView(view), validateReminderReference(reference))
+    ipcMain.handle('reminders:toggle', async (_event, view, reference) => (
+      sendReminderOperationResult(await reminderService.toggle(
+        validateView(view),
+        validateReminderReference(reference)
+      ))
     ));
-    ipcMain.handle('reminders:toggle-main-task', (_event, view, reference, confirmed) => {
+    ipcMain.handle('reminders:toggle-main-task', async (_event, view, reference, confirmed) => {
       if (typeof confirmed !== 'boolean') {
         throw new TypeError('Main task confirmation must be a boolean.');
       }
-      return reminderService.toggleMainTask(
+      const result = await reminderService.toggleMainTask(
         validateView(view),
         validateReminderReference(reference),
         confirmed
       );
+      return result.confirmationRequired ? result : sendReminderOperationResult(result);
     });
     ipcMain.handle('reminders:change-view', (_event, view) => {
       changeView(view);
       return currentView;
     });
+    ipcMain.handle('reminders:reload', reloadReminders);
     ipcMain.handle('settings:reload', reloadSettings);
     ipcMain.handle('app:open-context-menu', () => {
       trayManager.showWindowContextMenu(windowManager.window);
@@ -118,6 +128,7 @@ if (!hasSingleInstanceLock) {
       await externalEditor.open();
     } catch (error) {
       console.error('Unable to open the configured reminder editor.', error);
+      sendOperationError({ code: 'REMINDER_EDITOR_OPEN_FAILED' });
     }
   }
 
@@ -127,8 +138,15 @@ if (!hasSingleInstanceLock) {
     windowManager.window?.webContents.send('view:changed', currentView);
   }
 
-  function reloadReminders() {
+  async function reloadReminders() {
+    const reminderView = await reminderService.reload(currentView);
+    if (reminderView.operationErrorCode) {
+      sendOperationError({ code: reminderView.operationErrorCode });
+      return reminderView;
+    }
+
     windowManager.window?.webContents.send('reminders:changed');
+    return reminderView;
   }
 
   async function reloadSettings() {
@@ -137,7 +155,24 @@ if (!hasSingleInstanceLock) {
     windowManager.applySettings(settings);
     registerShowShortcut(settings.shortcut.show);
     windowManager.window?.webContents.send('settings:changed', settings);
+    if (settings.operationErrorCode) {
+      sendOperationError({ code: settings.operationErrorCode });
+    }
     return settings;
+  }
+
+  function sendReminderOperationResult(reminderView) {
+    if (reminderView.operationErrorCode) {
+      sendOperationError({
+        code: reminderView.operationErrorCode,
+        reference: reminderView.operationErrorReference
+      });
+    }
+    return reminderView;
+  }
+
+  function sendOperationError(operationError) {
+    windowManager.window?.webContents.send('operation:error', operationError);
   }
 
   function registerShowShortcut(accelerator) {

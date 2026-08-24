@@ -4,6 +4,7 @@ const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
 const { FileReminderRepository } = require('../src/infrastructure/file-reminder-repository');
+const { ChinaWorkdayScheduleRepository } = require('../src/infrastructure/china-workday-schedule-repository');
 const { JsonStore } = require('../src/infrastructure/json-store');
 
 test('file reminder repository reads and writes UTF-8 Markdown', async () => {
@@ -14,6 +15,18 @@ test('file reminder repository reads and writes UTF-8 Markdown', async () => {
     await repository.write('- [ ] 完成');
 
     assert.equal(await repository.read(), '- [ ] 完成');
+  });
+
+  test('China workday schedule repository reads a JSON date array', async () => {
+    await withTemporaryDirectory(async (directory) => {
+      const filePath = path.join(directory, 'china-workdays.json');
+      await fs.writeFile(filePath, '["2026-08-17"]', 'utf8');
+
+      assert.deepEqual(
+        await new ChinaWorkdayScheduleRepository(filePath).read(),
+        ['2026-08-17']
+      );
+    });
   });
 });
 

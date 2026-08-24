@@ -112,10 +112,12 @@ DesktopReminder/
 
 - 解析支持的最小 Markdown 格式；
 - 提取 start metadata，并生成不含 start 或 completion metadata 的可见事项文字；
+- 提取并隐藏小写 repeat metadata，严格验证独立循环 Task 的唯一 start/repeat 声明；
 - 保留原始行与稳定的行定位信息；
 - 根据 Application layer 显式传入的本地日期生成 Active / Completed view model；
 - 构建 `all-open` view model：独立 Task 按未完成状态过滤，任务树按 main-task 未完成状态聚合；
 - 在内存中切换指定 Checklist 行状态；恢复已完成任务树中的 sub-task 时，同时恢复其 main-task；
+- 根据显式传入的中国工作日表计算 workday、week 或 month 的下一循环日期，并只更新受控行的唯一 start marker；
 - 识别连续一级 sub-task、构建 main-task 聚合 view model，并计算 main-task 的批量关闭文本；
 - 序列化时保留未知行、顺序和换行风格。
 
@@ -138,12 +140,14 @@ DesktopReminder/
 
 - 加载提醒；
 - 将 Windows 本地当天日期传入 Active view 构建；
+- 读取并严格验证用户维护的中国工作日表，编排循环关闭且在循环错误时不写 reminders；
 - 切换事项完成状态；
 - 恢复已完成任务树中的 sub-task 时，通过同一受控 sub-task reference 关闭其 main-task；
 - 在确认前检查未完成 sub-task 数量，并在确认后重新读取、验证 main-task reference 后执行批量关闭；
 - 返回 Active、All open 或 Completed 的受控 view；
 - 调用 Repository 持久化；
 - 写入失败时重新加载磁盘状态。
+- 向 Main 返回稳定 operation error code，不返回面向 Renderer 的原始 exception。
 
 不直接处理 DOM、BrowserWindow 或 Tray。
 
@@ -162,6 +166,10 @@ DesktopReminder/
 #### `file-reminder-repository.js`
 
 负责 `reminders.md` 的 UTF-8 文件 I/O。不得解释 UI 行为。
+
+#### `china-workday-schedule-repository.js`
+
+负责只读 `china-workdays.json` 的 UTF-8 / JSON I/O。日期 array 的严格验证属于 Domain；Repository 不下载、生成、修复或写入该文件。
 
 #### `json-store.js`
 
@@ -227,6 +235,7 @@ Renderer 不得直接访问文件、启动进程或自行决定文件路径。
 
 ```text
 reminders.load(view)
+reminders.reload()
 reminders.toggle(itemReference)
 reminders.toggleMainTask(view, itemReference, confirmed)
 reminders.changeView(view)
@@ -237,6 +246,7 @@ app.exit()
 events.onRemindersChanged(callback)
 events.onSettingsChanged(callback)
 events.onViewChanged(callback)
+events.onOperationError(callback)
 ```
 
 具体命名可调整，但必须满足：
@@ -246,6 +256,7 @@ events.onViewChanged(callback)
 - Main 对 `view` 和 payload 做最小校验；
 - `view` 仅允许 `active`、`all-open` 或 `completed`；
 - Menu action 与 Renderer action 调用同一 application service，不复制业务逻辑。
+- operation error 以稳定 code 和可选、已验证的 `itemReference` 传给 Renderer；Renderer 使用源码只读映射显示文案，并仅在 reference 存在时高亮目标 Task，永不接收原始 error object。
 
 ## 6. 数据设计
 
@@ -253,7 +264,11 @@ events.onViewChanged(callback)
 
 用户拥有的数据，包含内容与完成状态。应谨慎写入并保留未知行。
 
-### 6.2 `settings.json`
+### 6.2 `china-workdays.json`
+
+用户每年初始化的只读中国工作日表。它必须是非空、严格升序、无重复、由真实 `YYYY-MM-DD` 日期组成的 JSON array；未列出的日期不是工作日。应用仅读取，`Reload reminders` 时刷新。
+
+### 6.3 `settings.json`
 
 用户主动维护的设置。程序不得在运行时自动重写它。
 
@@ -307,7 +322,7 @@ events.onViewChanged(callback)
 
 程序内必须存在完整默认配置。未知字段忽略，缺失或无效字段单独回退。
 
-### 6.3 `state.json`
+### 6.4 `state.json`
 
 程序自动维护的、可删除重建的运行状态：
 
@@ -336,6 +351,8 @@ Checkbox 切换流程：
 6. 写入失败时记录错误，重新加载磁盘内容并返回真实状态。
 
 不得使用提醒文字作为唯一标识，因为可能存在重复文字。v1 可使用“当前加载版本中的原始行号 + 状态校验”作为简单引用。若需要支持并发编辑或复杂重排，再重新评估稳定 ID。
+
+循环 Checkbox 在第 3 步之前先验证循环声明和工作日表。验证失败时不进入写入步骤，保持磁盘与 view 状态，并通过 operation error code 通知 Renderer。
 
 ## 8. 窗口与 CSS
 
@@ -367,6 +384,7 @@ Checkbox 切换流程：
 - 默认右下角坐标；
 - 最小尺寸和可见区域修正。
 - Active / Completed 渲染、Checkbox 持久化、future start date 隐藏、main-task 确认与恢复；
+- 循环 Task 的三种日期推进、严格 metadata/工作日表阻止写入、error code 与 inline banner；
 - Renderer 对 `reminders:changed`、`settings:changed` 和 `view:changed` 的刷新。
 
 Playwright 测试启动时通过仅对该子进程有效的 `DESKTOP_REMINDER_DATA_DIR` 选择临时 fixture 数据目录，日常启动不设置此变量，仍使用 `data/`。Windows Shell 集成行为（Tray、Taskbar、`Win + D`、`Alt + Tab`、无边框拖动和缩放）按照 `acceptance-test.md` 手工验证。

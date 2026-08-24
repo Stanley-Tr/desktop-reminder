@@ -10,7 +10,12 @@ class SettingsService {
       return mergeSettings(await this.settingsStore.read());
     } catch (error) {
       console.error('Unable to load settings.', error);
-      return createDefaultSettings();
+      const settings = createDefaultSettings();
+      Object.defineProperty(settings, 'operationErrorCode', {
+        value: 'SETTINGS_RELOAD_FAILED',
+        enumerable: false
+      });
+      return settings;
     }
   }
 }

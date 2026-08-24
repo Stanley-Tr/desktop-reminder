@@ -49,6 +49,45 @@ body {
   overflow-y: auto;
 }
 
+.operation-error {
+  position: absolute;
+  z-index: 3;
+  top: var(--outer-padding);
+  right: var(--outer-padding);
+  left: var(--outer-padding);
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 9px 10px;
+  border: 1px solid rgba(150, 70, 50, 0.35);
+  border-radius: 12px;
+  background: rgba(255, 241, 235, 0.98);
+  color: #7b3424;
+  font-size: 13px;
+  line-height: 1.35;
+  -webkit-app-region: no-drag;
+}
+
+.operation-error[hidden] {
+  display: none;
+}
+
+.operation-error span {
+  flex: 1;
+}
+
+.operation-error button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  font-size: 18px;
+  line-height: 1;
+  -webkit-app-region: no-drag;
+}
+
 .view-controls {
   position: absolute;
   bottom: var(--outer-padding);
@@ -202,6 +241,11 @@ h2 {
 .reminder-item span {
   min-width: 0;
   user-select: text;
+}
+
+.reminder-item.operation-error-target span {
+  color: #b42318;
+  font-weight: 700;
 }
 
 .reminder-item.main-task {

@@ -2,5 +2,6 @@ node_modules/
 .handoffs/
 data/reminders.md
 data/state.json
+data/china-workdays.json
 test-results/
 .github/

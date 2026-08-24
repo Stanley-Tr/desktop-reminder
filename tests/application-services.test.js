@@ -44,6 +44,49 @@ test('reminder service returns the persisted all open view after a toggle', asyn
   assert.deepEqual(result.ungroupedItems.map((item) => item.text), ['Future']);
 });
 
+test('reminder service advances a recurring task and returns a blocking error code for invalid metadata', async () => {
+  const repository = createReminderRepository([
+    '- [ ] Workday [start::2026-08-14] [repeat::workday]',
+    '- [ ] Invalid [start::2026-08-14] [start::2026-08-15] [repeat::week]'
+  ].join('\n'));
+  const service = new ReminderService(
+    repository,
+    () => new Date(2026, 7, 24),
+    { read: async () => ['2026-08-17', '2026-08-18'] }
+  );
+  const items = (await service.load('active')).ungroupedItems;
+
+  const successfulResult = await service.toggle('active', items[0].reference);
+  assert.equal(successfulResult.operationErrorCode, undefined);
+  assert.match(repository.content, /\[start::2026-08-17\] \[repeat::workday\]/);
+
+  const invalidResult = await withoutConsoleError(
+    () => service.toggle('active', items[1].reference)
+  );
+  assert.equal(invalidResult.operationErrorCode, 'RECURRENCE_START_MARKER_INVALID');
+  assert.deepEqual(invalidResult.operationErrorReference, items[1].reference);
+  assert.match(repository.content, /\[start::2026-08-14\] \[start::2026-08-15\] \[repeat::week\]/);
+});
+
+test('reminder service reload refreshes the workday schedule and reports invalid schedules', async () => {
+  const repository = createReminderRepository('- [ ] Workday [start::2026-08-14] [repeat::workday]');
+  const schedule = { value: ['2026-08-17'] };
+  const service = new ReminderService(
+    repository,
+    () => new Date(2026, 7, 24),
+    { read: async () => schedule.value }
+  );
+  const reference = (await service.load('active')).ungroupedItems[0].reference;
+
+  schedule.value = ['2026-08-18', '2026-08-17'];
+  const reloadResult = await withoutConsoleError(() => service.reload('active'));
+  assert.equal(reloadResult.operationErrorCode, 'WORKDAY_SCHEDULE_INVALID');
+
+  const blockedResult = await withoutConsoleError(() => service.toggle('active', reference));
+  assert.equal(blockedResult.operationErrorCode, 'WORKDAY_SCHEDULE_INVALID');
+  assert.match(repository.content, /\[start::2026-08-14\]/);
+});
+
 test('reminder service reloads actual disk state after an all open write failure', async () => {
   const repository = createReminderRepository('- [ ] Open');
   repository.write = async () => {
@@ -131,4 +174,15 @@ function createReminderRepository(content) {
       this.content = markdown;
     }
   };
+}
+
+async function withoutConsoleError(callback) {
+  const error = console.error;
+  console.error = () => {};
+
+  try {
+    return await callback();
+  } finally {
+    console.error = error;
+  }
 }

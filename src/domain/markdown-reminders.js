@@ -208,6 +208,147 @@ function toggleReminder(document, reference, completionDate) {
   return updateItems(document, [reference.lineNumber], reference.expectedCompleted, completionDate);
 }
 
+function toggleRecurringReminder(document, reference, workdays) {
+  const item = findReferencedItem(document, reference);
+
+  if (item.completed) {
+    throw new RecurrenceError('RECURRENCE_TASK_NOT_OPEN');
+  }
+  if (isTaskTreeItem(document, reference.lineNumber)) {
+    throw new RecurrenceError('RECURRENCE_TASK_NOT_INDEPENDENT');
+  }
+
+  const sourceText = getItemSourceText(document, reference);
+  const startMarkers = Array.from(sourceText.matchAll(/\[start::([^\]]*)\]/g));
+  const repeatMarkers = Array.from(sourceText.matchAll(/\[repeat::([^\]]*)\]/g));
+
+  if (startMarkers.length !== 1 || !isCalendarDate(startMarkers[0][1])) {
+    throw new RecurrenceError('RECURRENCE_START_MARKER_INVALID');
+  }
+  if (repeatMarkers.length !== 1 || !['workday', 'week', 'month'].includes(repeatMarkers[0][1])) {
+    throw new RecurrenceError('RECURRENCE_REPEAT_MARKER_INVALID');
+  }
+
+  const nextStartDate = getNextRecurringDate(
+    startMarkers[0][1],
+    repeatMarkers[0][1],
+    workdays
+  );
+  const lineIndex = reference.lineNumber - 1;
+  const nextLines = document.lines.map((line, index) => (
+    index === lineIndex
+      ? { ...line, content: line.content.replace(startMarkers[0][0], `[start::${nextStartDate}]`) }
+      : line
+  ));
+
+  return serializeLines(nextLines);
+}
+
+function hasRepeatMarker(document, reference) {
+  return /\[repeat::[^\]]*\]/.test(getItemSourceText(document, reference));
+}
+
+function hasWorkdayRepeatMarker(document) {
+  return document.items.some((item) => (
+    /\[repeat::workday\]/.test(document.lines[item.reference.lineNumber - 1].content)
+  ));
+}
+
+function validateChinaWorkdays(workdays) {
+  if (!Array.isArray(workdays) || workdays.length === 0) {
+    throw new RecurrenceError('WORKDAY_SCHEDULE_INVALID');
+  }
+
+  for (let index = 0; index < workdays.length; index += 1) {
+    if (!isCalendarDate(workdays[index])
+      || (index > 0 && workdays[index - 1] >= workdays[index])) {
+      throw new RecurrenceError('WORKDAY_SCHEDULE_INVALID');
+    }
+  }
+
+  return workdays;
+}
+
+function getNextRecurringDate(startDate, repeat, workdays) {
+  if (repeat === 'workday') {
+    const validatedWorkdays = validateChinaWorkdays(workdays);
+    const nextWorkday = validatedWorkdays.find((workday) => workday > startDate);
+    if (!nextWorkday) {
+      throw new RecurrenceError('WORKDAY_SCHEDULE_EXHAUSTED');
+    }
+    return nextWorkday;
+  }
+
+  const date = parseCalendarDate(startDate);
+  if (repeat === 'week') {
+    date.setUTCDate(date.getUTCDate() + 7);
+    return formatCalendarDate(date);
+  }
+
+  const year = date.getUTCFullYear();
+  const month = date.getUTCMonth() + 1;
+  const day = date.getUTCDate();
+  const targetYear = month === 12 ? year + 1 : year;
+  const targetMonth = month === 12 ? 0 : month;
+  const lastDay = new Date(Date.UTC(targetYear, targetMonth + 1, 0)).getUTCDate();
+  return formatCalendarDate(new Date(Date.UTC(targetYear, targetMonth, Math.min(day, lastDay))));
+}
+
+function findReferencedItem(document, reference) {
+  validateReference(reference);
+  const item = document.items.find((candidate) => (
+    candidate.reference.lineNumber === reference.lineNumber
+  ));
+
+  if (!item || item.completed !== reference.expectedCompleted) {
+    throw new RangeError('The reminder reference no longer matches the document state.');
+  }
+
+  return item;
+}
+
+function getItemSourceText(document, reference) {
+  findReferencedItem(document, reference);
+  const line = document.lines[reference.lineNumber - 1];
+  const itemMatch = /^(\s*)- \[([ xX])\] (.*)$/.exec(line?.content);
+
+  if (!itemMatch || (itemMatch[2].toLowerCase() === 'x') !== reference.expectedCompleted) {
+    throw new RangeError('The reminder reference no longer matches the document state.');
+  }
+
+  return itemMatch[3];
+}
+
+function isTaskTreeItem(document, lineNumber) {
+  return document.childLineNumbers.has(lineNumber)
+    || document.taskTrees.some((tree) => tree.main.reference.lineNumber === lineNumber);
+}
+
+function isCalendarDate(value) {
+  return typeof value === 'string'
+    && /^\d{4}-\d{2}-\d{2}$/.test(value)
+    && formatCalendarDate(parseCalendarDate(value)) === value;
+}
+
+function parseCalendarDate(value) {
+  const [year, month, day] = value.split('-').map(Number);
+  return new Date(Date.UTC(year, month - 1, day));
+}
+
+function formatCalendarDate(date) {
+  const year = date.getUTCFullYear();
+  const month = String(date.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(date.getUTCDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+class RecurrenceError extends Error {
+  constructor(code) {
+    super(code);
+    this.code = code;
+  }
+}
+
 function updateItems(document, lineNumbers, currentlyCompleted, completionDate) {
   const lineNumberSet = new Set(lineNumbers);
   const nextLines = document.lines.map((line, index) => {
@@ -238,7 +379,10 @@ function removeCompletionMarkers(text) {
 }
 
 function removeMetadataMarkers(text) {
-  return removeMarkers(removeCompletionMarkers(text), /\[start::[^\]]*\]/g);
+  return removeMarkers(
+    removeMarkers(removeCompletionMarkers(text), /\[start::[^\]]*\]/g),
+    /\[repeat::[^\]]*\]/g
+  );
 }
 
 function removeMarkers(text, markerPattern) {
@@ -309,7 +453,11 @@ function serializeLines(lines) {
 module.exports = {
   countUnfinishedSubtasks,
   getRemindersForView,
+  hasRepeatMarker,
+  hasWorkdayRepeatMarker,
   parseReminders,
   toggleMainTask,
-  toggleReminder
+  toggleRecurringReminder,
+  toggleReminder,
+  validateChinaWorkdays
 };

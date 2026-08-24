@@ -40,6 +40,7 @@ test.afterEach(async () => {
   if (application) {
     await application.close();
     application = null;
+    await new Promise((resolve) => setTimeout(resolve, 500));
   }
 
   if (dataDirectory) {
@@ -71,6 +72,39 @@ test('toggles an independent item and persists its completed state', async () =>
   await expect(window.getByText('Active item', { exact: true })).toHaveCount(0);
   await expect.poll(async () => fs.readFile(path.join(dataDirectory, 'reminders.md'), 'utf8'))
     .toContain('- [ ] Active item [start::2020-01-01]');
+});
+
+test('advances recurring tasks and shows a blocking error banner', async () => {
+  await window.getByLabel('Toggle Recurring item').click();
+  await expect.poll(async () => fs.readFile(path.join(dataDirectory, 'reminders.md'), 'utf8'))
+    .toContain('- [ ] Recurring item [start::2026-08-17] [repeat::workday]');
+
+  await window.getByLabel('Toggle Invalid recurring item').click();
+  await expect(window.locator('#operation-error')).toBeVisible();
+  await expect(window.locator('#operation-error-message'))
+    .toContainText('RECURRENCE_START_MARKER_INVALID');
+  const invalidTask = window.locator('.reminder-item.operation-error-target');
+  await expect(invalidTask.getByText('Invalid recurring item', { exact: true })).toBeVisible();
+  await window.getByRole('button', { name: 'Dismiss error' }).click();
+  await expect(window.locator('#operation-error')).toBeHidden();
+  await expect(invalidTask.getByText('Invalid recurring item', { exact: true })).toBeVisible();
+  await expect.poll(async () => fs.readFile(path.join(dataDirectory, 'reminders.md'), 'utf8'))
+    .toContain('- [ ] Invalid recurring item [start::2020-01-01] [start::2020-01-02] [repeat::week]');
+
+  const remindersPath = path.join(dataDirectory, 'reminders.md');
+  const reminders = await fs.readFile(remindersPath, 'utf8');
+  await fs.writeFile(
+    remindersPath,
+    reminders.replace(
+      '- [ ] Invalid recurring item [start::2020-01-01] [start::2020-01-02] [repeat::week]',
+      '- [ ] Invalid recurring item [start::2020-01-01] [repeat::week]'
+    ),
+    'utf8'
+  );
+  await window.getByRole('button', { name: 'More commands' }).click();
+  await window.locator('#more-menu').getByRole('menuitem', { name: 'Reload reminders' }).click();
+  await expect(window.locator('#operation-error')).toBeHidden();
+  await expect(window.locator('.reminder-item.operation-error-target')).toHaveCount(0);
 });
 
 test('requires confirmation to close a main task and restores its tree from a child', async () => {
@@ -155,6 +189,8 @@ async function writeFixtureData(directory) {
     '## Work',
     '- [ ] Active item [start::2020-01-01]',
     '- [ ] Future item [start::2099-01-01]',
+    '- [ ] Recurring item [start::2026-08-14] [repeat::workday]',
+    '- [ ] Invalid recurring item [start::2020-01-01] [start::2020-01-02] [repeat::week]',
     '- [x] Completed item [completion::old]',
     '- [ ] Project',
     '    - [ ] First child',
@@ -197,4 +233,9 @@ async function writeFixtureData(directory) {
     shortcut: { show: 'F24' }
   }, null, 2)}\n`, 'utf8');
   await fs.writeFile(path.join(directory, 'state.json'), '{}\n', 'utf8');
+  await fs.writeFile(
+    path.join(directory, 'china-workdays.json'),
+    '["2026-08-17","2026-08-18"]\n',
+    'utf8'
+  );
 }

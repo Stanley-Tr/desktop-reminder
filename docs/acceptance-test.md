@@ -462,3 +462,51 @@
 - 确认框阻止卡片其余交互；`Cancel` 不写入；
 - `Confirm` 将 main-task 与原本未完成 sub-task 写为完成，使用相同 completion 日期；已完成 sub-task 原样保留；
 - 恢复 sub-task 时，同时恢复 main-task；其他 sub-task 不变。
+
+## 14. Recurring Task and operation errors
+
+### AT-35：循环 Task 推进
+
+**Steps**
+
+1. 在 `reminders.md` 添加独立未完成 Task，分别使用 `[repeat::workday]`、`[repeat::week]`、`[repeat::month]` 与有效 start date。
+2. 在 `china-workdays.json` 准备严格升序的工作日日期 array，并执行 `Reload reminders`。
+3. 依次关闭三条 Task。
+
+**Expected**
+
+- workday 使用表中下一个严格更晚日期；week 加 7 天；month 在短月取月末；
+- 三条 Task 均保持 `- [ ]`，只更新唯一 start tag；
+- 循环 Task 的 repeat/start metadata 不显示在卡片文字中；
+- 已逾期的下一日期继续显示在 Active view，可再次关闭。
+
+### AT-36：循环错误与修复 Reload
+
+**Steps**
+
+1. 为独立 Task 写入重复 start tag、未知 repeat tag，或将 repeat tag 写入 main-task/sub-task。
+2. 点击对应 Checkbox。
+3. 修复 `reminders.md` 或 `china-workdays.json`，执行 `Reload reminders`，再重试。
+
+**Expected**
+
+- 错误时不改写 `reminders.md`；
+- 卡片显示可关闭的 inline banner，包含稳定 error code 与中文提示；
+- 成功 Reload 后 banner 清除，修复后的 Task 可以正常关闭；
+- 其他 Task、视图与卡片操作保持可用。
+
+### AT-37：问题 Task 高亮
+
+**Steps**
+
+1. 为一个可见的独立循环 Task 写入无效循环声明，例如两个 `[start::...]`，保存并 `Reload reminders`。
+2. 点击其 Checkbox，观察 banner 和 Task。
+3. 关闭 banner。
+4. 修复该 Task，保存并成功执行 `Reload reminders`。
+
+**Expected**
+
+- 错误时 banner 显示稳定 code 和中文提示；仅被点击的错误 Task 文字为红色加粗；
+- 关闭 banner 后，错误 Task 仍保持红色加粗；
+- 成功 Reload 后，banner 消失且 Task 恢复常规样式；
+- 无 Task reference 的错误不会高亮任意 Task。

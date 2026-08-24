@@ -365,3 +365,39 @@ AT-06 仍未通过，v0.1 不得标记为完成。若重新处理，必须先获
 ### Consequences
 
 future Task 可用于完整开放工作检查，不改变 Active 的日期过滤。card 高频操作可见，right-click 与 Tray 保留完整 Windows-native 入口。
+
+---
+
+## D-020：循环 Task 使用 inline repeat metadata 与用户维护的中国工作日表
+
+**Status:** Accepted
+
+### Decision
+
+独立未完成 Task 可使用唯一的 `[start::YYYY-MM-DD]` 和 `[repeat::workday|week|month]` 声明循环。关闭时从原 start date 仅推进一个周期且保持未完成。workday 使用用户每年维护的 `china-workdays.json`，应用不联网下载、不修改该文件。
+
+循环声明或工作日表有错误时，应用不猜测、不降级为普通完成，而是阻止写入。用户直接触发的可恢复错误通过稳定 code 传给 Renderer，由源码只读映射显示可关闭的 inline banner，同时保留 `console.error()` 诊断。
+
+### Consequences
+
+Markdown 继续是 Task 的唯一内容来源，日期和工作日规则可测试且无需网络依赖。用户必须维护正确的工作日表并在修复后手动 Reload；错误提示比静默 fallback 更安全。
+
+### Revisit when
+
+需要多地区日历、联网更新、每个 Task 选择日历、错误历史或更复杂的周期表达式时。
+
+---
+
+## D-021：operation error 使用可选受控引用高亮问题 Task
+
+**Status:** Accepted
+
+### Decision
+
+所有用户操作错误继续使用统一的 operation-error code。若错误可归属到 Main 已验证的 Task reference，则同一通用 payload 携带该 reference，Renderer 将对应 Task 文字显示为红色加粗；无 reference 的错误只显示 banner。
+
+关闭 banner 不清除目标高亮；成功 `Reload reminders` 清除 banner 和高亮。高亮是短暂 Renderer 状态，不写入任何用户数据或运行状态文件。
+
+### Consequences
+
+错误与具体 Task 的关联不依赖重复文字或 Renderer 推断，同时保持错误展示的一致入口。Main / Preload operation-error contract 增加可选受控 reference，但不扩大 Renderer 权限。

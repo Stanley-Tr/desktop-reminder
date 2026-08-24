@@ -6,7 +6,7 @@ A lightweight Windows 11 desktop reminder card built with Electron and Vanilla J
 
 ## Status
 
-Stages 2–5 are implemented: Markdown reminders, persistence, settings/state handling, secure IPC, renderer, menus, configured external editing, the silent launcher, and a configurable global show shortcut. On this Windows 11 / Electron 43 development environment, the Tray icon may not be visible; it is treated as a best-effort menu entry and does not block v0.1 delivery.
+Stages 2–8 are implemented: Markdown reminders, persistence, settings/state handling, secure IPC, renderer, menus, configured external editing, recurring Tasks, inline operation errors, the silent launcher, and a configurable global show shortcut. On this Windows 11 / Electron 43 development environment, the Tray icon may not be visible; it is treated as a best-effort menu entry and does not block v0.1 delivery.
 
 ## Environment
 
@@ -85,6 +85,36 @@ it.
 
 After saving the file, use `Reload reminders` from the card or Tray context menu.
 
+### Start and repeat metadata
+
+Lowercase metadata is hidden from the card:
+
+```markdown
+- [ ] Weekly review [start::2026-08-24] [repeat::week]
+- [ ] Workday review [start::2026-08-24] [repeat::workday]
+- [ ] Month-end review [start::2026-01-31] [repeat::month]
+```
+
+- `[start::YYYY-MM-DD]` hides an incomplete independent Task from Active view when its date is later than today.
+- A recurring Task must be an independent, unchecked Task with exactly one valid lowercase start marker and one supported lowercase repeat marker.
+- Closing `[repeat::week]` adds seven calendar days; `[repeat::month]` uses the same day next month or that month's last day; `[repeat::workday]` uses the next date in `data\china-workdays.json`.
+- A recurring close updates only the start marker and keeps the Task unchecked. If the next date is still today or overdue, it remains in Active view.
+- Invalid recurring metadata or an invalid workday schedule blocks the close. Correct the data, then use `Reload reminders`.
+
+### China workday schedule
+
+`data\china-workdays.json` is user-maintained local data. It must be a non-empty JSON array of unique, strictly ascending, real `YYYY-MM-DD` Chinese workday dates:
+
+```json
+[
+  "2026-08-24",
+  "2026-08-25",
+  "2026-08-26"
+]
+```
+
+The application reads this file but never downloads, generates, repairs, or writes it. `Reload reminders` reloads both reminder and workday data.
+
 ## Configuration
 
 Edit `data/settings.json` to configure:
@@ -129,7 +159,7 @@ If silent launch does not behave as expected:
 4. Reproduce the problem.
 5. Read the Terminal error output.
 
-The application intentionally does not show error message boxes in v0.1.
+The application intentionally does not show error message boxes. Recoverable user-command errors appear as a dismissible card banner with an error code and Chinese guidance. When an error is tied to a Task, that Task's text is red and bold until a successful `Reload reminders`; dismissing the banner does not remove the Task highlight.
 
 ## Documentation Map
 
@@ -140,4 +170,6 @@ The application intentionally does not show error message boxes in v0.1.
 - `docs/acceptance-test.md`: manual Windows acceptance checklist;
 - `docs/iterations/v0.1-foundation.md`: foundation implementation scope;
 - `docs/iterations/v0.2-completion-marker.md`: completion metadata scope;
+- `docs/iterations/v0.7-recurring-tasks-and-operation-errors.md`: recurring Task and workday schedule scope;
+- `docs/iterations/v0.8-error-task-highlight.md`: generic operation-error Task highlight scope;
 - `principles/software-design-principles.md`: reusable personal design principles, independent of this product.
