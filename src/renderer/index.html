@@ -10,12 +10,20 @@
     <main class="card" id="card">
       <div class="content" id="content" aria-live="polite"></div>
       <div class="view-controls">
-        <button class="edit-reminders" id="edit-reminders" type="button" title="Edit reminders" aria-label="Edit reminders">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M4 16.5V20h3.5L18 9.5 14.5 6 4 16.5Zm16.7-9.7a1 1 0 0 0 0-1.4l-2.1-2.1a1 1 0 0 0-1.4 0L15.6 4.9l3.5 3.5 1.6-1.6Z"></path>
-          </svg>
-        </button>
-        <button class="view-toggle" id="view-toggle" type="button">Show completed items</button>
+        <button class="card-control" id="edit-reminders" type="button">Edit</button>
+        <div class="card-menu-container">
+          <button class="card-control view-toggle" id="view-toggle" type="button" aria-haspopup="menu" aria-expanded="false">Active</button>
+          <div class="card-menu" id="view-menu" role="menu" hidden></div>
+        </div>
+        <div class="card-menu-container more-container">
+          <button class="card-control more-button" id="more-actions" type="button" aria-label="More commands" aria-haspopup="menu" aria-expanded="false">...</button>
+          <div class="card-menu" id="more-menu" role="menu" hidden>
+            <button type="button" role="menuitem" data-command="reload-reminders">Reload reminders</button>
+            <button type="button" role="menuitem" data-command="reload-settings">Reload settings</button>
+            <div class="menu-separator"></div>
+            <button type="button" role="menuitem" data-command="exit">Exit</button>
+          </div>
+        </div>
       </div>
     </main>
     <script src="renderer.js"></script>

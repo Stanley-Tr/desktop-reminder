@@ -351,3 +351,17 @@ AT-06 仍未通过，v0.1 不得标记为完成。若重新处理，必须先获
 ### Revisit when
 
 需要多级子任务、自动父级状态推导、进度百分比或跨树依赖时。
+
+---
+
+## D-019：All open 按 main-task 聚合，card 与 native menu 分别呈现状态
+
+**Status:** Accepted
+
+### Decision
+
+`all-open` 独立 Task 仅显示未完成项，任务树仅由 main-task 未完成状态决定。card view pop-up 使用 accent-color 表示当前项；Electron 原生 `View` submenu 使用 native checkmark。
+
+### Consequences
+
+future Task 可用于完整开放工作检查，不改变 Active 的日期过滤。card 高频操作可见，right-click 与 Tray 保留完整 Windows-native 入口。

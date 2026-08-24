@@ -60,6 +60,14 @@ Follow `docs/architecture.md`. In particular:
 - Reload reminders and settings only when requested; do not add file watchers. The Tray is a menu entry point only: no Hide/Show action and no behavior on a single click.
 - `Edit reminders` may launch only `settings.editor.command` with the fixed reminders path. Never let the Renderer provide an arbitrary path, command, shell access, filesystem API, raw `ipcRenderer`, or a generic IPC invocation method.
 
+## UI Design
+
+For the custom reminder card, use Apple-app interaction quality as the reference while preserving Windows-native menus: prefer direct selection over cycling through modes; keep frequent actions visible; place secondary and extensible commands in a More menu rather than making right-click their only entry.
+
+Separate navigation from commands: a view selector shows the current view and all choices; a custom pop-up may use an accent selected state, while native Electron menus use native checkmarks. Do not use color as the only state indicator.
+
+Before asking the user to choose between UI designs, recommend the lowest-selection-cost, most discoverable, extensible option and show a compact ASCII layout when it changes the card.
+
 ## Project Validation
 
 Test pure deterministic domain logic with `node:test` and `assert`; test stable Renderer, Preload, and IPC flows with the existing Playwright Electron suite. `npm test` runs both suites. Playwright must use the project Electron and must not download Chromium, Firefox, or WebKit unless the user explicitly approves the download. For runnable Electron changes, perform the runtime validation required by the task and its authoritative documents. Perform applicable Windows Shell manual checks against `docs\acceptance-test.md`.

@@ -7,7 +7,7 @@
     "initialPosition": "bottom-right",
     "screenMargin": 24,
     "backgroundColor": "#DCE6F2",
-    "backgroundOpacity": 0.45,
+    "backgroundOpacity": 0.65,
     "cornerRadius": 24,
     "outerPadding": 18
   },
@@ -32,6 +32,8 @@
   "emptyState": {
     "activeTitle": "All done",
     "activeMessage": "No active reminders",
+    "allOpenTitle": "All clear",
+    "allOpenMessage": "No open reminders",
     "completedTitle": "No completed items",
     "completedMessage": "There are no completed reminders"
   },

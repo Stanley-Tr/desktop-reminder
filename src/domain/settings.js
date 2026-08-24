@@ -32,6 +32,8 @@ const DEFAULT_SETTINGS = Object.freeze({
   emptyState: Object.freeze({
     activeTitle: '✓ All done',
     activeMessage: '今天的提醒都完成了',
+    allOpenTitle: 'All clear',
+    allOpenMessage: 'No open reminders',
     completedTitle: 'No completed items',
     completedMessage: '还没有已完成的提醒'
   }),
@@ -94,6 +96,8 @@ function mergeSettings(candidate) {
     emptyState: mergeSection(candidate.emptyState, DEFAULT_SETTINGS.emptyState, {
       activeTitle: isString,
       activeMessage: isString,
+      allOpenTitle: isString,
+      allOpenMessage: isString,
       completedTitle: isString,
       completedMessage: isString
     }),

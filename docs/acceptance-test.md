@@ -217,6 +217,32 @@
 
 ## 7. 编辑与 Reload
 
+### AT-17a：All open 与 card commands
+
+**Steps**
+
+1. 添加 future 独立 Task、未完成 main-task tree 与已完成 main-task tree。
+2. 通过 card view pop-up 选择 `All open`，再打开 `...`。
+
+**Expected**
+
+- 显示 future 独立 Task 与完整未完成 main-task tree，隐藏已完成 main-task tree；
+- 当前 view label 为 `All open`，view pop-up 当前项有 accent state；
+- `...` 仅显示 `Reload reminders`、`Reload settings` 与 `Exit`；
+- `Edit`、view pop-up 与 `...` 均不拖动卡片。
+
+### AT-17b：native View submenu
+
+**Steps**
+
+1. 在 All open 打开 card right-click menu 和 Tray menu。
+
+**Expected**
+
+- `View` submenu 显示 `Active`、`All open` 与 `Completed`；
+- 仅 `All open` 有 native checkmark；
+- 选择任一项后 card 与 Tray 状态同步。
+
 ### AT-18：打开 Notepad++
 
 **Steps**

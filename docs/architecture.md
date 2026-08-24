@@ -114,6 +114,7 @@ DesktopReminder/
 - 提取 start metadata，并生成不含 start 或 completion metadata 的可见事项文字；
 - 保留原始行与稳定的行定位信息；
 - 根据 Application layer 显式传入的本地日期生成 Active / Completed view model；
+- 构建 `all-open` view model：独立 Task 按未完成状态过滤，任务树按 main-task 未完成状态聚合；
 - 在内存中切换指定 Checklist 行状态；恢复已完成任务树中的 sub-task 时，同时恢复其 main-task；
 - 识别连续一级 sub-task、构建 main-task 聚合 view model，并计算 main-task 的批量关闭文本；
 - 序列化时保留未知行、顺序和换行风格。
@@ -140,7 +141,7 @@ DesktopReminder/
 - 切换事项完成状态；
 - 恢复已完成任务树中的 sub-task 时，通过同一受控 sub-task reference 关闭其 main-task；
 - 在确认前检查未完成 sub-task 数量，并在确认后重新读取、验证 main-task reference 后执行批量关闭；
-- 切换视图所需数据；
+- 返回 Active、All open 或 Completed 的受控 view；
 - 调用 Repository 持久化；
 - 写入失败时重新加载磁盘状态。
 
@@ -187,7 +188,7 @@ DesktopReminder/
 
 - 创建单一 Tray icon；
 - 构建菜单；
-- 同步 Active / Completed 菜单文本；
+- 构建带原生 checkmark 的三项 `View` submenu；
 - 单击 Tray 不执行操作；
 - Exit 时销毁 Tray。
 
@@ -211,7 +212,7 @@ Tray 不负责 Hide / Show；其可见性不阻塞 v0.1 交付。
 负责：
 
 - 渲染分组、事项与空状态；
-- Active / Completed UI；
+- Active / All open / Completed UI，以及 card `Edit`、view pop-up 与 More menu；
 - CSS variables；
 - Checkbox 交互；
 - 全卡片右键请求；
@@ -243,6 +244,7 @@ events.onViewChanged(callback)
 - Renderer 不能指定任意文件路径或 shell command；
 - `itemReference` 只允许引用当前已加载文档中的受控行，不接受任意文件偏移写入；
 - Main 对 `view` 和 payload 做最小校验；
+- `view` 仅允许 `active`、`all-open` 或 `completed`；
 - Menu action 与 Renderer action 调用同一 application service，不复制业务逻辑。
 
 ## 6. 数据设计
@@ -292,6 +294,8 @@ events.onViewChanged(callback)
   "emptyState": {
     "activeTitle": "✓ All done",
     "activeMessage": "今天的提醒都完成了",
+    "allOpenTitle": "All clear",
+    "allOpenMessage": "No open reminders",
     "completedTitle": "No completed items",
     "completedMessage": "还没有已完成的提醒"
   },

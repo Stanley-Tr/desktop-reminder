@@ -180,8 +180,8 @@ function resolveDataDirectory() {
 }
 
 function validateView(view) {
-  if (view !== 'active' && view !== 'completed') {
-    throw new TypeError('Reminder view must be active or completed.');
+  if (view !== 'active' && view !== 'all-open' && view !== 'completed') {
+    throw new TypeError('Reminder view must be active, all-open, or completed.');
   }
 
   return view;

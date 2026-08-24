@@ -34,6 +34,28 @@ test('filters active and completed items without empty group headings', () => {
     groups: [{ title: 'Work', items: [document.items[0]] }, { title: 'Done', items: [document.items[2]] }],
     ungroupedItems: []
   });
+
+  test('filters all open items by completion state while preserving complete open trees', () => {
+    const document = parseReminders([
+      '## Work',
+      '- [ ] Open',
+      '- [ ] Future [start::2099-01-01]',
+      '- [x] Done',
+      '- [ ] Open project',
+      '    - [x] Done child',
+      '    - [ ] Future child [start::2099-01-01]',
+      '- [x] Closed project',
+      '    - [ ] Open child'
+    ].join('\n'));
+
+    const items = getRemindersForView(document, 'all-open').groups[0].items;
+    assert.deepEqual(items.map((item) => item.text), [
+      'Open', 'Future', 'Open project', 'Done child', 'Future child'
+    ]);
+    assert.deepEqual(items.map((item) => item.taskType), [
+      undefined, undefined, 'main-task', 'sub-task', 'sub-task'
+    ]);
+  });
   assert.deepEqual(getRemindersForView(document, 'completed'), {
     groups: [{ title: 'Done', items: [document.items[1]] }],
     ungroupedItems: []

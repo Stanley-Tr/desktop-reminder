@@ -56,12 +56,11 @@ function parseReminders(markdown) {
 }
 
 function getRemindersForView(document, view, today) {
-  if (view !== 'active' && view !== 'completed') {
+  if (view !== 'active' && view !== 'all-open' && view !== 'completed') {
     throw new RangeError(`Unsupported reminder view: ${view}`);
   }
 
-  const completed = view === 'completed';
-  if (!completed && (typeof today !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(today))) {
+  if (view === 'active' && (typeof today !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(today))) {
     throw new TypeError('Active reminder view requires a local date in YYYY-MM-DD format.');
   }
 
@@ -77,8 +76,8 @@ function getRemindersForView(document, view, today) {
 
     const tree = treesByMainLine.get(item.reference.lineNumber);
     const visibleItems = tree
-      ? getVisibleTreeItems(tree, completed, today)
-      : getVisibleStandaloneItems(item, completed, today);
+      ? getVisibleTreeItems(tree, view, today)
+      : getVisibleStandaloneItems(item, view, today);
 
     for (const visibleItem of visibleItems) {
       addItemToView(visibleItem, groups, ungroupedItems, groupsByName);
@@ -88,8 +87,15 @@ function getRemindersForView(document, view, today) {
   return { groups, ungroupedItems };
 }
 
-function getVisibleTreeItems(tree, completedView, today) {
-  if (completedView) {
+function getVisibleTreeItems(tree, view, today) {
+  if (view === 'all-open') {
+    return tree.main.completed ? [] : [
+      { ...tree.main, taskType: 'main-task' },
+      ...tree.children.map((child) => ({ ...child, taskType: 'sub-task' }))
+    ];
+  }
+
+  if (view === 'completed') {
     return tree.main.completed ? [
       { ...tree.main, taskType: 'main-task' },
       ...tree.children.map((child) => ({ ...child, taskType: 'sub-task' }))
@@ -110,8 +116,12 @@ function getVisibleTreeItems(tree, completedView, today) {
   ] : [];
 }
 
-function getVisibleStandaloneItems(item, completedView, today) {
-  if (item.completed !== completedView || (!completedView && shouldHideFromActiveView(item, today))) {
+function getVisibleStandaloneItems(item, view, today) {
+  if (view === 'all-open') {
+    return item.completed ? [] : [item];
+  }
+
+  if (item.completed !== (view === 'completed') || (view === 'active' && shouldHideFromActiveView(item, today))) {
     return [];
   }
 

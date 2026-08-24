@@ -64,7 +64,7 @@ test('toggles an independent item and persists its completed state', async () =>
   await expect.poll(async () => fs.readFile(path.join(dataDirectory, 'reminders.md'), 'utf8'))
     .toMatch(/- \[x\] Active item \[start::2020-01-01\] \[completion::\d{4}-\d{2}-\d{2}\]/);
 
-  await window.getByRole('button', { name: 'Show completed items' }).click();
+  await selectView('Completed');
   await expect(window.getByText('Active item', { exact: true })).toBeVisible();
 
   await window.getByLabel('Toggle Active item').uncheck();
@@ -86,11 +86,11 @@ test('requires confirmation to close a main task and restores its tree from a ch
   await confirmation.getByRole('button', { name: 'Confirm' }).click();
   await expect(window.getByText('Project', { exact: true })).toHaveCount(0);
 
-  await window.getByRole('button', { name: 'Show completed items' }).click();
+  await selectView('Completed');
   await expect(window.getByText('Project', { exact: true })).toBeVisible();
   await window.getByLabel('Toggle First child').uncheck();
 
-  await window.getByRole('button', { name: 'Show active items' }).click();
+  await selectView('Active');
   await expect(window.getByText('Project', { exact: true })).toBeVisible();
   await assertProjectState('- [ ] Project', '- [ ] First child', '- [x] Second child');
 });
@@ -116,6 +116,28 @@ test('refreshes Renderer after reminder and settings events', async () => {
     element.style.getPropertyValue('--background-color')
   ))).toBe('#123456');
 });
+
+test('selects all open directly and exposes only low-frequency More commands', async () => {
+  await selectView('All open');
+
+  await expect(window.getByRole('button', { name: 'All open' })).toBeVisible();
+  await expect(window.getByRole('button', { name: 'Edit' })).toBeVisible();
+  await expect(window.getByText('Future item', { exact: true })).toBeVisible();
+  await expect(window.getByText('Completed item', { exact: true })).toHaveCount(0);
+
+  await window.getByRole('button', { name: 'More commands' }).click();
+  const moreMenu = window.locator('#more-menu');
+  await expect(moreMenu.getByRole('menuitem')).toHaveText([
+    'Reload reminders',
+    'Reload settings',
+    'Exit'
+  ]);
+});
+
+async function selectView(label) {
+  await window.locator('#view-toggle').click();
+  await window.locator('#view-menu').getByRole('menuitem', { name: label }).click();
+}
 
 async function assertProjectState(...expectedLines) {
   const markdown = await fs.readFile(path.join(dataDirectory, 'reminders.md'), 'utf8');
@@ -166,6 +188,8 @@ async function writeFixtureData(directory) {
     emptyState: {
       activeTitle: 'All done',
       activeMessage: 'No active reminders',
+      allOpenTitle: 'All clear',
+      allOpenMessage: 'No open reminders',
       completedTitle: 'No completed items',
       completedMessage: 'There are no completed reminders'
     },

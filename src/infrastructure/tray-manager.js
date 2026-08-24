@@ -46,8 +46,12 @@ class TrayManager {
         click: this.onEditReminders
       },
       {
-        label: this.view === 'active' ? 'Show completed items' : 'Show active items',
-        click: () => this.onChangeView(this.view === 'active' ? 'completed' : 'active')
+        label: 'View',
+        submenu: [
+          createViewMenuItem('Active', 'active', this.view, this.onChangeView),
+          createViewMenuItem('All open', 'all-open', this.view, this.onChangeView),
+          createViewMenuItem('Completed', 'completed', this.view, this.onChangeView)
+        ]
       },
       {
         label: 'Reload reminders',
@@ -64,6 +68,15 @@ class TrayManager {
       }
     ]);
   }
+}
+
+function createViewMenuItem(label, view, currentView, onChangeView) {
+  return {
+    label,
+    type: 'checkbox',
+    checked: view === currentView,
+    click: () => onChangeView(view)
+  };
 }
 
 module.exports = { TrayManager };

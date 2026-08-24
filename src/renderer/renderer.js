@@ -2,7 +2,15 @@ const reminderApi = window.desktopReminder;
 const content = document.querySelector('#content');
 const editButton = document.querySelector('#edit-reminders');
 const viewToggle = document.querySelector('#view-toggle');
+const viewMenu = document.querySelector('#view-menu');
+const moreButton = document.querySelector('#more-actions');
+const moreMenu = document.querySelector('#more-menu');
 let currentView = 'active';
+const views = [
+  { value: 'active', label: 'Active' },
+  { value: 'all-open', label: 'All open' },
+  { value: 'completed', label: 'Completed' }
+];
 
 reminderApi.events.onSettingsChanged((settings) => {
   applySettings(settings);
@@ -28,13 +36,55 @@ editButton.addEventListener('click', async () => {
 });
 
 viewToggle.addEventListener('click', async () => {
-  viewToggle.disabled = true;
+  toggleMenu(viewMenu, viewToggle);
+});
 
+viewMenu.addEventListener('click', async (event) => {
+  const button = event.target.closest('button[data-view]');
+  if (!button) {
+    return;
+  }
+
+  closeMenus();
   try {
-    await reminderApi.reminders.changeView(currentView === 'active' ? 'completed' : 'active');
+    await reminderApi.reminders.changeView(button.dataset.view);
   } catch (error) {
     console.error('Unable to change reminder view.', error);
-    viewToggle.disabled = false;
+  }
+});
+
+moreButton.addEventListener('click', () => toggleMenu(moreMenu, moreButton));
+
+moreMenu.addEventListener('click', async (event) => {
+  const button = event.target.closest('button[data-command]');
+  if (!button) {
+    return;
+  }
+
+  closeMenus();
+  try {
+    if (button.dataset.command === 'reload-reminders') {
+      await reminderApi.reminders.load(currentView).then(renderReminders);
+    } else if (button.dataset.command === 'reload-settings') {
+      applySettings(await reminderApi.settings.reload());
+      await loadReminders();
+    } else if (button.dataset.command === 'exit') {
+      await reminderApi.app.exit();
+    }
+  } catch (error) {
+    console.error('Unable to run reminder command.', error);
+  }
+});
+
+document.addEventListener('click', (event) => {
+  if (!event.target.closest('.card-menu-container')) {
+    closeMenus();
+  }
+});
+
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') {
+    closeMenus();
   }
 });
 
@@ -81,8 +131,33 @@ function renderReminders(reminderView) {
 }
 
 function updateViewToggle() {
-  viewToggle.textContent = currentView === 'active' ? 'Show completed items' : 'Show active items';
+  viewToggle.textContent = views.find((view) => view.value === currentView).label;
   viewToggle.disabled = false;
+  viewMenu.replaceChildren(...views.map((view) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.role = 'menuitem';
+    button.dataset.view = view.value;
+    button.textContent = view.label;
+    if (view.value === currentView) {
+      button.setAttribute('aria-current', 'true');
+    }
+    return button;
+  }));
+}
+
+function toggleMenu(menu, button) {
+  const willOpen = menu.hidden;
+  closeMenus();
+  menu.hidden = !willOpen;
+  button.setAttribute('aria-expanded', String(willOpen));
+}
+
+function closeMenus() {
+  viewMenu.hidden = true;
+  moreMenu.hidden = true;
+  viewToggle.setAttribute('aria-expanded', 'false');
+  moreButton.setAttribute('aria-expanded', 'false');
 }
 
 function createReminderItem(item) {
@@ -164,16 +239,16 @@ function createEmptyState() {
   emptyState.className = 'empty-state';
 
   const title = document.createElement('h2');
-  title.textContent = currentView === 'active'
-    ? currentSettings.emptyState.activeTitle
-    : currentSettings.emptyState.completedTitle;
+  title.textContent = currentSettings.emptyState[`${viewSettingPrefix()}Title`];
   const message = document.createElement('p');
-  message.textContent = currentView === 'active'
-    ? currentSettings.emptyState.activeMessage
-    : currentSettings.emptyState.completedMessage;
+  message.textContent = currentSettings.emptyState[`${viewSettingPrefix()}Message`];
 
   emptyState.append(title, message);
   return emptyState;
+}
+
+function viewSettingPrefix() {
+  return currentView === 'all-open' ? 'allOpen' : currentView;
 }
 
 let currentSettings;
@@ -199,4 +274,5 @@ function applySettings(settings) {
   rootStyle.setProperty('--checkbox-hover-color', settings.checkbox.hoverColor);
 }
 
+updateViewToggle();
 initialize().catch((error) => console.error('Unable to initialize renderer.', error));

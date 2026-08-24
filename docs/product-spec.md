@@ -119,7 +119,14 @@ Start metadata 规则：
   3. 事项立即从 Completed view 消失。
 - 不记住退出前的视图。每次启动仍进入 Active view。
 
-### 3.6 空状态
+### 3.6 All open view
+
+- `All open` 显示所有未完成独立 Task，不因 future start date 隐藏。
+- 未完成 main-task 显示完整直接任务树；已完成 main-task 隐藏整棵树。
+- 显示的任务树可包含已完成或 future sub-task。
+- Checkbox、main-task confirmation、completion metadata 与写入失败后的 reload 行为和现有视图相同。
+
+### 3.7 空状态
 
 当当前视图没有可显示事项时，显示友好空状态，而不是空白卡片或自动隐藏窗口。
 
@@ -132,7 +139,7 @@ Start metadata 规则：
 
 文案及样式应可通过 `settings.json` 配置。
 
-### 3.7 内容编辑与重新加载
+### 3.8 内容编辑与重新加载
 
 - 右键菜单或卡片内的笔形按钮 `Edit reminders` 使用 Notepad++ 打开 `reminders.md`。
 - Notepad++ executable 路径由 `settings.json` 明确配置。
@@ -144,7 +151,7 @@ Start metadata 规则：
 - Checkbox 操作写入成功后立即刷新，不需要手动 Reload。
 - Active view 每次加载或刷新时按 Windows 本地当天日期重新计算 start date 可见性。
 
-### 3.8 外观配置
+### 3.9 外观配置
 
 全部主动配置集中在 `settings.json`，不开发 Settings UI。
 
@@ -165,15 +172,22 @@ Checkbox 的结构和勾选图形由程序固定，不建设通用主题引擎�
 
 修改 `settings.json` 后，通过 `Reload settings` 手动应用。
 
-### 3.9 右键菜单
+### 3.10 卡片与菜单命令
+
+- 卡片底部显示 `Edit`、当前 view 的直接选择 button 与 `...` More button。
+- view pop-up 提供 `Active`、`All open` 与 `Completed`，当前项使用 accent-color 状态。
+- `...` 仅提供 `Reload reminders`、`Reload settings` 与 `Exit`。
+- 卡片右键与 Tray 菜单保留完整入口，并使用带原生 checkmark 的 `View` submenu。
+
+### 3.11 右键菜单
 
 卡片任意区域右键均打开应用菜单，同时禁用浏览器默认菜单。
 
-卡片与 Tray 使用相同核心菜单：
+卡片与 Tray 使用相同完整菜单：
 
 ```text
 Edit reminders
-Show completed items / Show active items
+View > Active / All open / Completed
 Reload reminders
 Reload settings
 Exit
@@ -181,7 +195,7 @@ Exit
 
 Tray icon 单击不执行操作。
 
-### 3.10 启动、单实例与退出
+### 3.12 启动、单实例与退出
 
 - 只允许一个应用实例。
 - 第二次启动不得创建第二个窗口或 Tray icon。

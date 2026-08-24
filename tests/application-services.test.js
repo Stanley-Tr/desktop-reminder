@@ -34,6 +34,34 @@ test('reminder service reloads actual disk content after a write failure', async
   }
 });
 
+test('reminder service returns the persisted all open view after a toggle', async () => {
+  const repository = createReminderRepository('- [ ] Open\n- [ ] Future [start::2099-01-01]');
+  const service = new ReminderService(repository, () => new Date(2026, 7, 4));
+  const openItems = (await service.load('all-open')).ungroupedItems;
+
+  const result = await service.toggle('all-open', openItems[0].reference);
+
+  assert.deepEqual(result.ungroupedItems.map((item) => item.text), ['Future']);
+});
+
+test('reminder service reloads actual disk state after an all open write failure', async () => {
+  const repository = createReminderRepository('- [ ] Open');
+  repository.write = async () => {
+    repository.content = '- [x] Changed outside the app';
+    throw new Error('write failed');
+  };
+  const service = new ReminderService(repository);
+  const reference = (await service.load('all-open')).ungroupedItems[0].reference;
+  const error = console.error;
+  console.error = () => {};
+
+  try {
+    assert.deepEqual((await service.toggle('all-open', reference)).ungroupedItems, []);
+  } finally {
+    console.error = error;
+  }
+});
+
 test('main task closure requires confirmation for two unfinished sub-tasks', async () => {
   const repository = createReminderRepository([
     '- [ ] Main',
