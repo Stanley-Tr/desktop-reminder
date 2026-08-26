@@ -1,6 +1,6 @@
 # Completed Date Grouping
 
-**Status:** ready-for-agent
+**Status:** implemented
 
 ## Problem Statement
 
