@@ -11,6 +11,26 @@ Maintain product documentation deliberately. User-facing product Reference and H
 describe the current product; architecture, decisions, and acceptance documents remain unchanged
 until the user explicitly authorizes their individual migration.
 
+### Product Documentation Completion Gate
+
+For every completed user-visible feature, use the `documentation-writer` skill before committing.
+Update the product documents from implemented code, automated tests, and applicable observed manual
+validation:
+
+- `docs/desktop-reminder-reference.md` is the implementation-independent product contract. It must
+  account for the feature's user-visible behavior, inputs and persisted data, state transitions,
+  validation, errors and recovery, configuration, interaction constraints, and non-goals needed to
+  recreate behaviorally equivalent software.
+- `docs/use-desktop-reminder.md` is the companion How-to. It must add or revise end-to-end scenarios
+  with concrete inputs, user actions, and observable expected results for the feature.
+- Keep Reference as the behavior dictionary and How-to as task recipes. Put current module design,
+  IPC, implementation rationale, and test-tool details in their dedicated architecture, decision,
+  and acceptance documents when those documents are explicitly being maintained.
+
+Completion requires reviewing every changed behavior against both documents; do not mark feature
+work complete while an AI or maintainer would need to inspect source code to recover a changed
+product rule.
+
 ### Change Authority
 
 Classify any deviation from the approved design before implementation:
