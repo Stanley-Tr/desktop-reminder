@@ -7,8 +7,9 @@ Before editing, identify the task's authoritative requirements, affected behavio
 Make small, reviewable changes. Avoid unrelated refactoring and speculative abstractions. Preserve existing user changes and do not revert work outside the task. For new feature work, publish the feature contract to
 `.scratch/<YYMMDD>-<NN>-<feature-slug>/spec.md` and update its associated tickets as applicable.
 `NN` is the zero-padded sequence of specs created on that local Windows date, beginning at `01`.
-The existing documents in `docs/` are read-only historical references during the workflow
-migration; do not revise them unless the user explicitly authorizes their migration.
+Maintain product documentation deliberately. User-facing product Reference and How-to documents
+describe the current product; architecture, decisions, and acceptance documents remain unchanged
+until the user explicitly authorizes their individual migration.
 
 ### Change Authority
 
@@ -31,9 +32,9 @@ Report the implementation summary, changed files, validation commands and result
 For new work, the active `.scratch/<YYMMDD>-<NN>-<feature-slug>/spec.md` and any referenced
 ready-for-agent ticket are the implementation contract. Archived `docs/iterations/` documents
 never authorize new work.
-Existing `docs/product-spec.md`, `docs/architecture.md`, `docs/decisions.md`, and
-`docs/acceptance-test.md` remain read-only references for established product behavior, boundaries,
-decisions, and Windows validation until their content is migrated deliberately.
+`docs/desktop-reminder-reference.md` and `docs/use-desktop-reminder.md` describe current
+user-facing behavior and operations. `docs/architecture.md`, `docs/decisions.md`, and
+`docs/acceptance-test.md` remain unchanged until their content is migrated deliberately.
 
 ## Feature Flow
 
@@ -47,7 +48,7 @@ For pure logic prototypes, use the Prototype skill's standalone HTML flow.
 
 Before changing code, read these files in order:
 
-1. `docs/product-spec.md` for user-visible behavior and non-goals.
+1. `docs/desktop-reminder-reference.md` for current user-visible behavior and product rules.
 2. `docs/architecture.md` for module boundaries, data flow, IPC, and data ownership.
 3. `docs/decisions.md` for accepted tradeoffs and revisit conditions.
 4. `docs/acceptance-test.md` for Windows/Electron manual verification.
@@ -76,7 +77,7 @@ Follow `docs/architecture.md`. In particular:
 
 ## Behavioral and Security Invariants
 
-- Support only the reminder syntax defined in `docs/product-spec.md`. When toggling an item, modify only the targeted checklist line as required by the authoritative specification. Preserve all other lines, their ordering, and the document's existing newline convention.
+- Support only the reminder syntax defined in `docs/desktop-reminder-reference.md`. When toggling an item, modify only the targeted checklist line as required by the authoritative specification. Preserve all other lines, their ordering, and the document's existing newline convention.
 - Identify a reminder by a controlled reference to its current document line plus expected state, never by its text; duplicate item text is valid.
 - Persist a checkbox toggle before returning the reparsed on-disk state. On write failure, log with `console.error()` and reload disk state rather than reporting success.
 - Reload reminders and settings only when requested; do not add file watchers. The Tray is a menu entry point only: no Hide/Show action and no behavior on a single click.

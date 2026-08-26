@@ -120,7 +120,8 @@
 代码表达“如何实现”，文档还要保存“为什么这样设计”。
 
 - `README.md`：使用、开发与排错；
-- `docs/product-spec.md`：产品目标、行为与 Non-goals；
+- `docs/desktop-reminder-reference.md`：当前产品能力、行为与用户可见限制；
+- `docs/use-desktop-reminder.md`：用户操作指南；
 - `docs/architecture.md`：架构、边界、依赖与扩展方向；
 - `docs/decisions.md`：关键取舍、替代方案、后果和重新评估条件；
 - `docs/acceptance-test.md`：可重复的手工验收；

@@ -78,7 +78,8 @@ DesktopReminder/
 │     └─ desktop-reminder.spec.js
 │
 └─ docs/
-   ├─ product-spec.md
+   ├─ desktop-reminder-reference.md
+   ├─ use-desktop-reminder.md
    ├─ architecture.md
    ├─ decisions.md
    ├─ acceptance-test.md

@@ -165,7 +165,9 @@ The application intentionally does not show error message boxes. Recoverable use
 ## Documentation Map
 
 - `.github/copilot-instructions.md`: Copilot working agreement and Desktop Reminder-specific constraints;
-- `docs/product-spec.md`: user-visible behavior and v1 Non-goals;
+- `docs/desktop-reminder-reference.md`: user-facing product reference;
+- `docs/use-desktop-reminder.md`: user-facing operating guide;
+- `docs/archive/product-spec.md`: archived first-version product specification;
 - `docs/architecture.md`: modules, boundaries, data flow, IPC, and tests;
 - `docs/decisions.md`: important choices and revisit conditions;
 - `docs/acceptance-test.md`: manual Windows acceptance checklist;

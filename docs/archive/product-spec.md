@@ -1,4 +1,4 @@
-# Desktop Reminder 产品规格
+# Archived: Desktop Reminder 产品规格
 
 ## 1. 产品概述
 
