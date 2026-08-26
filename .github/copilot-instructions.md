@@ -2,49 +2,17 @@
 
 ## Working Agreement
 
-Before editing, identify the task's authoritative requirements, affected behavior, and available validation. For scoped work, follow approved scope and non-goals; for maintenance work, make the smallest correction consistent with existing behavior. Do not infer permission to extend completed, historical, or unrelated work.
+Before editing, identify the task's authoritative requirements, affected behavior, and available validation. Keep changes small, reviewable, and within approved scope; preserve user changes and do not extend completed, historical, or unrelated work.
 
-Make small, reviewable changes. Avoid unrelated refactoring and speculative abstractions. Preserve existing user changes and do not revert work outside the task. For new feature work, publish the feature contract to
-`.scratch/<YYMMDD>-<NN>-<feature-slug>/spec.md` and update its associated tickets as applicable.
-`NN` is the zero-padded sequence of specs created on that local Windows date, beginning at `01`.
-审慎维护产品与技术文档。面向用户的产品 Reference 和 How-to 描述当前产品；
-`docs/implementation-architecture.md`、`docs/design-rationale.md` 与
-`docs/validation-guide.md` 分别描述当前技术契约、持久取舍和验证方法。
+For new feature work, the active `.scratch/<YYMMDD>-<NN>-<feature-slug>/spec.md` and its referenced ready-for-agent tickets define the scope and Definition of Done. `NN` is the zero-padded sequence for that local Windows date. Archived `docs/iterations/` documents never authorize work. The active specification controls a conflict only where it records an approved change; otherwise, the current product and architecture documents remain constraints.
 
-### Product Documentation Completion Gate
+Read applicable current documentation before changing behavior or its supporting architecture: `docs/desktop-reminder-reference.md` and `docs/use-desktop-reminder.md` for product behavior and workflows; `docs/implementation-architecture.md` for module boundaries, data ownership, IPC, and security; `docs/design-rationale.md` for durable choices; and `docs/validation-guide.md` for validation requirements.
 
-For every completed Task that changes user-visible behavior, use the `documentation-writer` skill
-before committing.
-Update the product documents from implemented code, automated tests, and applicable observed manual
-validation:
+### Documentation Completion Gate
 
-- `docs/desktop-reminder-reference.md` is the implementation-independent product contract. It must
-  account for the feature's user-visible behavior, inputs and persisted data, state transitions,
-  validation, errors and recovery, configuration, interaction constraints, and non-goals needed to
-  recreate behaviorally equivalent software.
-- `docs/use-desktop-reminder.md` is the companion How-to. It must add or revise end-to-end scenarios
-  with concrete inputs, user actions, and observable expected results for the feature.
-- 保持 Reference 作为行为词典、How-to 作为任务操作方案。将当前模块设计与 IPC 放入
-  `docs/implementation-architecture.md`，持久实现取舍放入 `docs/design-rationale.md`，
-  测试工具细节和可移植验证场景放入 `docs/validation-guide.md`。
-- Write both documents in Chinese. Keep Markdown syntax, file paths, configuration keys, commands,
-  error codes, and established product terms in English where that is more precise.
+For a task that changes user-visible behavior, use the `documentation-writer` skill and update `docs/desktop-reminder-reference.md` and `docs/use-desktop-reminder.md` from the implementation, automated tests, and observed manual validation. Write both in Chinese; retain precise established English for Markdown syntax, paths, configuration keys, commands, error codes, and product terms. The Reference is the behavior dictionary and the How-to contains end-to-end user scenarios; neither should require source inspection to recover a changed product rule.
 
-Completion requires reviewing every changed behavior against both documents; do not mark feature
-work complete while an AI or maintainer would need to inspect source code to recover a changed
-product rule.
-
-### 技术文档完成门槛
-
-完成改变技术契约、持久选择或验证范围的 Task 后，除遵循产品文档门槛外，还必须维护适用的技术文档：
-
-- 技术边界、数据所有权、语义跨边界 API、安全能力限制或当前参考实现映射变化时，更新
-  `docs/implementation-architecture.md`。
-- 持久选择、其后果或重新评估触发条件变化时，更新 `docs/design-rationale.md`。
-- 可移植验证场景、所需证据或当前参考实现验证命令变化时，更新
-  `docs/validation-guide.md`。
-
-不得为满足当前文档要求编辑 `docs/archive/`；其中内容是历史记录。
+Update the applicable technical document when its contract changes: `docs/implementation-architecture.md` for architecture, data ownership, IPC, or security capability boundaries; `docs/design-rationale.md` for durable choices and consequences; and `docs/validation-guide.md` for validation scenarios, evidence, or commands. Do not edit `docs/archive/` to satisfy current documentation requirements.
 
 ### Change Authority
 
@@ -62,36 +30,9 @@ Run the narrowest relevant automated validation after each substantive change, t
 
 Report the implementation summary, changed files, validation commands and results, pending manual checks, notable Level 1 decisions, approved deviations, known limitations or technical debt, and applicable documentation updates.
 
-## Project Context
-
-For new work, the active `.scratch/<YYMMDD>-<NN>-<feature-slug>/spec.md` and any referenced
-ready-for-agent ticket are the implementation contract. Archived `docs/iterations/` documents
-never authorize new work.
-`docs/desktop-reminder-reference.md` 与 `docs/use-desktop-reminder.md` 描述当前面向用户的
-行为和操作。`docs/implementation-architecture.md`、`docs/design-rationale.md` 与
-`docs/validation-guide.md` 是当前有效的技术 Reference、Explanation 和 How-to。
-
 ## Feature Flow
 
-Use `/grill-with-docs` -> `/to-spec` -> `/prototype` -> `/implement` for UI or interaction changes.
-Do not start `/implement` until the user has reviewed and confirmed the prototype. Prototype code is
-throwaway; implement the confirmed behavior as production code.
-For UI or interaction prototypes, update the persistent `prototype` branch and its worktree. It
-extends the current Electron app and provides `npm run prototype` with isolated `.scratch` data.
-Do not use standalone HTML or create a branch per feature.
-For pure logic prototypes, use the Prototype skill's standalone HTML flow.
-
-Before changing code, read these files in order:
-
-1. `docs/desktop-reminder-reference.md`：当前用户可见行为和产品规则。
-2. `docs/implementation-architecture.md`：模块边界、数据流、IPC 和数据所有权。
-3. `docs/design-rationale.md`：持久取舍与重新评估条件。
-4. `docs/validation-guide.md`：可移植以及 Windows/Electron 验证。
-5. The active `.scratch/<YYMMDD>-<NN>-<feature-slug>/spec.md` and, if applicable, its referenced
-   ticket for scope and Definition of Done.
-
-发生冲突时，活动 `.scratch` specification 控制新 feature 的范围。除非该 specification 明确
-记录已批准的变化，现有产品和 implementation architecture 文档仍是约束。
+For a new UI or interaction feature, use `/grill-with-docs` -> `/to-spec` -> `/prototype` -> `/implement`; wait for the user to confirm the prototype before production implementation. UI prototypes extend the persistent `prototype` branch and worktree, use `npm run prototype` with isolated `.scratch` data, and are throwaway. Use the Prototype skill's standalone HTML flow only for pure logic prototypes.
 
 ## Commands
 
