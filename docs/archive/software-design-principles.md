@@ -1,4 +1,4 @@
-# 个人软件设计原则
+# Archived: 个人软件设计原则
 
 > 名称：价值驱动的渐进式软件设计  
 > English: Value-Driven Evolutionary Software Design

@@ -175,4 +175,3 @@ The application intentionally does not show error message boxes. Recoverable use
 - `docs/archive/iterations/`: historical implementation scopes;
 - `.scratch/<YYMMDD>-<NN>-<feature-slug>/spec.md`: active feature specification;
 - `.scratch/<YYMMDD>-<NN>-<feature-slug>/issues/`: optional ready-for-agent feature tickets;
-- `docs/principles/software-design-principles.md`: reusable personal design principles, independent of this product.

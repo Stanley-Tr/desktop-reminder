@@ -13,7 +13,8 @@ Make small, reviewable changes. Avoid unrelated refactoring and speculative abst
 
 ### Product Documentation Completion Gate
 
-For every completed user-visible feature, use the `documentation-writer` skill before committing.
+For every completed Task that changes user-visible behavior, use the `documentation-writer` skill
+before committing.
 Update the product documents from implemented code, automated tests, and applicable observed manual
 validation:
 
@@ -35,7 +36,7 @@ product rule.
 
 ### 技术文档完成门槛
 
-完成 feature work 后，除遵循产品文档门槛外，还必须维护适用的技术文档：
+完成改变技术契约、持久选择或验证范围的 Task 后，除遵循产品文档门槛外，还必须维护适用的技术文档：
 
 - 技术边界、数据所有权、语义跨边界 API、安全能力限制或当前参考实现映射变化时，更新
   `docs/implementation-architecture.md`。
