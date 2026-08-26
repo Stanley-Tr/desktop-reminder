@@ -1,47 +1,47 @@
-# Use Desktop Reminder
+# 使用 Desktop Reminder
 
-These end-to-end recipes are for technical Windows users and maintainers. They give concrete inputs, actions, and expected results. The complete behavior contract is [Desktop Reminder Reference](desktop-reminder-reference.md).
+这些端到端操作指南面向技术型 Windows 用户和维护者。它们提供具体输入、操作和预期结果。完整行为契约请参阅 [Desktop Reminder 参考](desktop-reminder-reference.md)。
 
-## Start a session and recover the card
+## 启动会话并恢复卡片
 
-### Start with local reminder data
+### 使用本地 reminder data 启动
 
-1. After a fresh checkout, create local data:
+1. fresh checkout 后，创建本地数据：
 
    ```powershell
    Copy-Item data\reminders.example.md data\reminders.md
    ```
 
-2. Double-click `Start Desktop Reminder.vbs`.
+2. 双击 `Start Desktop Reminder.vbs`。
 
-**Expected:** exactly one card opens, no persistent Terminal appears, and Desktop Reminder has no Taskbar button. The initial view is `Active`.
+**预期：**恰好打开一张卡片，不会持续显示 Terminal，且 Desktop Reminder 不显示 Taskbar button。初始 view 为 `Active`。
 
-For a diagnostic run, use:
+如需 diagnostic run，请使用：
 
 ```powershell
 npm start
 ```
 
-**Expected:** the same card opens while `console.error()` diagnostics remain in the Terminal.
+**预期：**打开相同的卡片，同时 `console.error()` diagnostics 保留在 Terminal 中。
 
-### Recover a hidden/minimized card
+### 恢复隐藏/最小化的卡片
 
-1. Minimize the card, or press `Win+D`.
-2. Press `Ctrl+Alt+R`, the default `CommandOrControl+Alt+R`.
+1. 最小化卡片，或按 `Win+D`。
+2. 按默认的 `CommandOrControl+Alt+R`，即 `Ctrl+Alt+R`。
 
-**Expected:** a minimized card restores; a hidden card appears; an already visible card receives focus. If `settings.shortcut.show` was changed, use that shortcut.
+**预期：**最小化卡片会恢复；隐藏卡片会出现；已可见卡片会获得 focus。如果已更改 `settings.shortcut.show`，请使用该快捷键。
 
-### Verify single-instance behavior
+### 验证 single-instance 行为
 
-1. Leave the card running.
-2. Run `npm start` or launch `Start Desktop Reminder.vbs` again.
+1. 保持卡片运行。
+2. 再次运行 `npm start` 或启动 `Start Desktop Reminder.vbs`。
 
-**Expected:** no second card or Tray icon opens; the existing card is brought to attention.
+**预期：**不打开第二张卡片或 Tray icon；现有卡片会被带到前台。
 
-## Create and reload grouped reminders
+## 创建并重新加载分组 reminders
 
-1. Select `Edit`, or open `data\reminders.md` in a UTF-8 editor.
-2. Save this content:
+1. 选择 `Edit`，或者在 UTF-8 editor 中打开 `data\reminders.md`。
+2. 保存以下内容：
 
    ```markdown
    ## Work
@@ -52,44 +52,44 @@ npm start
    - [ ] Buy milk
    ```
 
-3. Select `...` > `Reload reminders`.
+3. 选择 `...` > `Reload reminders`。
 
-**Expected:** Active shows `Prepare release notes` and `Buy milk` under their headings. `Send status` is hidden. Completion metadata is not shown. Select `Completed` to see it.
+**预期：**Active 在对应 headings 下显示 `Prepare release notes` 和 `Buy milk`。`Send status` 被隐藏。Completion metadata 不会显示。选择 `Completed` 可查看它。
 
-Only `## Heading`, `- [ ] Text`, `- [x] Text`, and `- [X] Text` display. Unsupported Markdown is preserved but invisible.
+只有 `## Heading`、`- [ ] Text`、`- [x] Text` 和 `- [X] Text` 会显示。不支持的 Markdown 会保留但不可见。
 
-## Complete and restore one Task
+## 完成和恢复一个 Task
 
-### Complete
+### 完成
 
-Use this line:
+使用这一行：
 
 ```markdown
 - [ ] Submit report [start::2026-08-26]
 ```
 
-1. In `Active`, click its checkbox (not its text).
-2. Inspect `reminders.md`.
+1. 在 `Active` 中单击其 checkbox（而不是文本）。
+2. 检查 `reminders.md`。
 
-**Expected:** the Task disappears immediately and becomes:
+**预期：**Task 会立即消失，且变为：
 
 ```markdown
 - [x] Submit report [start::2026-08-26] [completion::YYYY-MM-DD]
 ```
 
-`YYYY-MM-DD` is today’s local Windows date. The start marker stays where it was. Clicking text only selects it.
+`YYYY-MM-DD` 是今天的本地 Windows 日期。Start marker 保持原位置。单击文本只会选中文本。
 
-### Restore
+### 恢复
 
-1. Select `Completed`.
-2. Uncheck `Submit report`.
-3. Return to `Active`.
+1. 选择 `Completed`。
+2. 取消选中 `Submit report`。
+3. 返回 `Active`。
 
-**Expected:** the file line becomes `- [ ] Submit report [start::2026-08-26]`; all lowercase completion markers are removed; the Task leaves Completed and appears in Active.
+**预期：**文件行变为 `- [ ] Submit report [start::2026-08-26]`；所有小写 completion markers 均被移除；Task 离开 Completed 并出现在 Active 中。
 
-## Close and reopen a Task tree
+## 关闭并重新打开 Task tree
 
-1. Save and reload this input:
+1. 保存并重新加载以下输入：
 
    ```markdown
    ## Release
@@ -99,65 +99,65 @@ Use this line:
        - [x] Archive draft [completion::2026-08-24]
    ```
 
-2. Click `Publish release`.
-3. Click `Cancel` in `Complete task?`.
-4. Click `Publish release` again, then `Confirm`.
+2. 单击 `Publish release`。
+3. 在 `Complete task?` 中单击 `Cancel`。
+4. 再次单击 `Publish release`，然后单击 `Confirm`。
 
-**Expected:** Cancel changes nothing. Confirm completes Main plus the two originally open children with one current date; `Archive draft` stays unchanged. The tree leaves Active and appears in Completed.
+**预期：**Cancel 不改变任何内容。Confirm 使用同一个当前日期完成 Main 和两个原本 open 的 children；`Archive draft` 保持不变。该树离开 Active 并出现在 Completed 中。
 
-5. In Completed, uncheck `Final review`.
+5. 在 Completed 中取消选中 `Final review`。
 
-**Expected:** `Final review` and `Publish release` reopen; `Notify stakeholders` and `Archive draft` retain their states. The whole tree is visible in Active.
+**预期：**`Final review` 和 `Publish release` 会重新打开；`Notify stakeholders` 和 `Archive draft` 保持各自状态。整棵树在 Active 中可见。
 
-Keep children immediately after their Main and indented by one Tab or exactly four spaces. A blank/intervening line, two spaces, eight spaces, or deeper indentation creates independent Tasks instead.
+保持 children 紧随 Main，并使用一个 Tab 或恰好四个空格缩进。空行/插入行、两个空格、八个空格或更深缩进会改为创建独立 Tasks。
 
-## Use views and completed grouping
+## 使用 views 和 completed grouping
 
-1. Add and reload:
+1. 添加并重新加载：
 
    ```markdown
    - [ ] Next quarter planning [start::2099-01-01]
    ```
 
-2. Select `Active`, then `All open`.
+2. 选择 `Active`，再选择 `All open`。
 
-**Expected:** it is hidden in Active and visible in All open. A malformed `[start::invalid]` remains Active.
+**预期：**它在 Active 中隐藏，在 All open 中可见。Malformed `[start::invalid]` 保持在 Active 中。
 
-3. Select `Completed`.
-4. Confirm the new selector reads `By date`; choose `By type`.
+3. 选择 `Completed`。
+4. 确认新 selector 显示 `By date`；选择 `By type`。
 
-**Expected:** By date lists valid completion dates newest first and ends with `No recorded date` for missing/invalid/duplicate/differently-cased dates. By type groups by `##` heading. The grouping selector is hidden outside Completed; the choice remains only until exit.
+**预期：**By date 按有效 completion dates 从新到旧列出，并以 `No recorded date` 结束，包含缺失/无效/重复/不同大小写的 dates。By type 按 `##` heading 分组。Grouping selector 在 Completed 外隐藏；选择仅持续到退出。
 
-## Defer and recur a Task
+## 推迟和循环 Task
 
-### Defer
+### 推迟
 
-1. Add and reload:
+1. 添加并重新加载：
 
    ```markdown
    - [ ] Submit tax form [start::2099-04-01]
    ```
 
-**Expected:** it is absent from Active, visible in All open, and shows no date. It becomes Active on/after its start without file changes.
+**预期：**它不在 Active 中，在 All open 中可见，并且不显示日期。无需更改文件，到达或超过其 start 后它会出现在 Active 中。
 
-### Weekly and monthly recurrence
+### 每周和每月 recurrence
 
-1. Add and reload:
+1. 添加并重新加载：
 
    ```markdown
    - [ ] Weekly review [start::2026-08-24] [repeat::week]
    - [ ] Month-end close [start::2026-01-31] [repeat::month]
    ```
 
-2. Click each checkbox once.
+2. 分别单击每个 checkbox 一次。
 
-**Expected before click:** Active/All open display `Weekly review 2026-08-24` and `Month-end close 2026-01-31`; metadata brackets are hidden.
+**单击前预期：**Active/All open 显示 `Weekly review 2026-08-24` 和 `Month-end close 2026-01-31`；metadata brackets 被隐藏。
 
-**Expected after click:** both remain unchecked. Start dates become `2026-08-31` and `2026-02-28`; no completion marker is added. If the next date is overdue, click again to advance exactly one further period.
+**单击后预期：**两项均保持 unchecked。Start dates 变为 `2026-08-31` 和 `2026-02-28`；不会添加 completion marker。如果下一个日期已逾期，请再次单击以恰好再推进一个周期。
 
 ### Workday recurrence
 
-1. Write `data\china-workdays.json`:
+1. 写入 `data\china-workdays.json`：
 
    ```json
    [
@@ -167,33 +167,33 @@ Keep children immediately after their Main and indented by one Tab or exactly fo
    ]
    ```
 
-2. Add and reload:
+2. 添加并重新加载：
 
    ```markdown
    - [ ] China workday review [start::2026-08-24] [repeat::workday]
    ```
 
-3. Click the checkbox.
+3. 单击 checkbox。
 
-**Expected:** the Task stays unchecked and its start becomes `2026-08-25`, the first listed date strictly after the old start.
+**预期：**Task 保持 unchecked，其 start 变为 `2026-08-25`，即严格晚于旧 start 的第一个列出日期。
 
-### Repair a recurrence error
+### 修复 recurrence error
 
-1. Add and reload:
+1. 添加并重新加载：
 
    ```markdown
    - [ ] Ambiguous review [start::2026-08-24] [start::2026-08-25] [repeat::week]
    ```
 
-2. Click its checkbox.
-3. Remove one start marker, save, and select `Reload reminders`.
-4. Click it again.
+2. 单击其 checkbox。
+3. 移除一个 start marker，保存并选择 `Reload reminders`。
+4. 再次单击它。
 
-**Expected:** step 2 writes nothing, shows `RECURRENCE_START_MARKER_INVALID`, and colors this Task red/bold. Dismissing only the banner leaves the highlight. Successful reload clears banner/highlight; the next click advances the sole start by seven days. Apply the same fix-save-reload-retry flow for invalid repeat markers, tree recurrence, invalid workday JSON, and exhausted workdays.
+**预期：**第 2 步不写入，显示 `RECURRENCE_START_MARKER_INVALID`，并将此 Task 标记为 red/bold。仅关闭 banner 会保留 highlight。成功 reload 会清除 banner/highlight；下一次单击会将唯一 start 推进七天。对无效 repeat markers、tree recurrence、无效 workday JSON 和 exhausted workdays 采用相同的 fix-save-reload-retry 流程。
 
-## Change settings, editor, and shortcut
+## 更改 settings、editor 和 shortcut
 
-1. Save this partial `data\settings.json`:
+1. 保存以下部分 `data\settings.json`：
 
    ```json
    {
@@ -204,42 +204,42 @@ Keep children immediately after their Main and indented by one Tab or exactly fo
    }
    ```
 
-2. Select `...` > `Reload settings`.
-3. Hide the card and press `Ctrl+Shift+R`.
+2. 选择 `...` > `Reload settings`。
+3. 隐藏卡片并按 `Ctrl+Shift+R`。
 
-**Expected:** valid supplied fields combine with defaults, visual changes apply, and the new shortcut recovers the card. `Edit` launches exactly the configured executable with the fixed reminders file. A missing executable gives `REMINDER_EDITOR_OPEN_FAILED`, never another editor.
+**预期：**有效的已提供 fields 与 defaults 合并，visual changes 会应用，新 shortcut 可以恢复卡片。`Edit` 恰好使用配置的 executable 与固定 reminders file 启动。缺失 executable 会给出 `REMINDER_EDITOR_OPEN_FAILED`，绝不改用其他 editor。
 
-Wrong individual fields use their documented defaults. Malformed/unreadable whole JSON gives `SETTINGS_RELOAD_FAILED` and applies all defaults. Reload changes the minimum size but does not reposition or resize the existing card.
+错误的 individual fields 使用其文档化 defaults。Malformed/unreadable whole JSON 会给出 `SETTINGS_RELOAD_FAILED` 并应用所有 defaults。Reload 会改变 minimum size，但不会重新定位或缩放现有卡片。
 
-## Save and reset card position
+## 保存和重置卡片位置
 
-1. Drag from the background or heading and resize from an edge/corner.
-2. Select `...` > `Exit`.
-3. Start again.
+1. 从背景或 heading 拖动，并从边缘/角落缩放。
+2. 选择 `...` > `Exit`。
+3. 再次启动。
 
-**Expected:** last position and size return.
+**预期：**恢复最后的位置和尺寸。
 
-To reset bounds, close the app and delete state:
+要重置 bounds，请关闭 app 并删除 state：
 
 ```powershell
 Remove-Item data\state.json
 ```
 
-**Expected:** the next card uses configured default dimensions at the primary display’s bottom-right work area. Invalid state has the same fallback and logs in a diagnostic Terminal run.
+**预期：**下一张卡片使用配置的 default dimensions，位于主显示器工作区右下角。Invalid state 具有相同回退行为，并在 diagnostic Terminal run 中记录日志。
 
-## Reload, use menus, and diagnose errors
+## Reload、使用菜单和诊断 errors
 
-1. Save `reminders.md` or `china-workdays.json`; select `...` > `Reload reminders`.
-2. Save `settings.json`; select `...` > `Reload settings`.
+1. 保存 `reminders.md` 或 `china-workdays.json`；选择 `...` > `Reload reminders`。
+2. 保存 `settings.json`；选择 `...` > `Reload settings`。
 
-**Expected:** saving alone does not trigger a watcher. A successful reminder reload clears displayed operation errors and Task highlights.
+**预期：**仅保存不会触发 watcher。成功的 reminder reload 会清除显示的 operation errors 和 Task highlights。
 
-If a checkbox write fails, the card rereads actual disk content rather than pretending success. Correct the input named by its error code, reload, and retry. For detailed diagnosis:
+若 checkbox 写入失败，卡片会重新读取实际磁盘内容，而非假装成功。修正 error code 指出的输入，reload 后重试。详细诊断请使用：
 
 ```powershell
 npm start
 ```
 
-Reproduce the issue and inspect `console.error()` output.
+复现问题并检查 `console.error()` output。
 
-Finally, right-click anywhere on the card. **Expected:** the browser menu is suppressed and native `View` has one checkmark. If Tray is visible, its right-click menu matches; its single-click does nothing. Choose `Exit` from either native menu or `...` to save bounds and terminate.
+最后，在卡片任意位置右键。**预期：**browser menu 被抑制，原生 `View` 恰有一个 checkmark。若 Tray 可见，其右键菜单相同；单击它不执行任何操作。从任一 native menu 或 `...` 中选择 `Exit`，以保存 bounds 并终止。

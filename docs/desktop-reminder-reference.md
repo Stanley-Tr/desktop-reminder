@@ -1,44 +1,44 @@
-# Desktop Reminder Reference
+# Desktop Reminder 参考
 
-Desktop Reminder is a lightweight Windows desktop card for a user-maintained Markdown checklist. This is the complete observable product contract, independent of implementation technology. For recipes, see [Use Desktop Reminder](use-desktop-reminder.md).
+Desktop Reminder 是用于用户自行维护的 Markdown checklist 的轻量级 Windows 桌面卡片。这是完整的、可观察的产品契约，与实现技术无关。如需操作步骤，请参阅[使用 Desktop Reminder](use-desktop-reminder.md)。
 
-## Terms and data
+## 术语和数据
 
-- **Task**: a recognized checklist line.
-- **Independent Task**: a Task outside a Task tree.
-- **Main Task** and **sub-task**: a tree parent and its direct child.
-- **Today**: the local Windows date in `YYYY-MM-DD`.
-- **Data directory**: normally `data\`, containing `reminders.md`, `china-workdays.json`, `settings.json`, and `state.json`.
+- **Task（任务）**：一条已识别的 checklist 行。
+- **独立 Task**：不属于 Task tree 的 Task。
+- **Main Task（主任务）** 与 **sub-task（子任务）**：树的父节点及其直接子节点。
+- **Today（今天）**：本地 Windows 日期，格式为 `YYYY-MM-DD`。
+- **数据目录**：通常为 `data\`，其中包含 `reminders.md`、`china-workdays.json`、`settings.json` 和 `state.json`。
 
-Task text is not an identifier; duplicate text is valid. A checkbox operation identifies a current document line and expected checked state. A stale reference must fail, never toggle a similarly named Task.
+Task 文本不是标识符；允许重复文本。checkbox 操作通过当前文档行及其预期 checked 状态进行识别。过时的引用必须失败，绝不能切换同名 Task。
 
-## Card, window, and lifetime
+## 卡片、窗口和生命周期
 
-| Area | Required behavior |
+| 区域 | 必需行为 |
 | --- | --- |
-| Card | Borderless, translucent, rounded, resizable card. Background opacity does not make text transparent. |
-| Placement | With missing/invalid/off-screen state, use configured dimensions at the primary display work area's bottom right, respecting the configured margin. |
-| Drag and resize | Drag background, headings, blank area, or empty state. Resize edges/corners. Checkboxes, text, buttons, menus, banners, and dialogs do not drag. Text is selectable/copyable. |
-| Window presence | Not always-on-top; ordinary windows can cover it. It is absent from the Taskbar and should be absent from `Alt+Tab` where Windows permits. |
-| Scroll/layout | Text wraps, with no horizontal scrollbar. Overflow uses the ordinary vertical scrollbar; checkbox aligns with first text line. |
-| Recovery shortcut | Register `settings.shortcut.show`, default `CommandOrControl+Alt+R` (`Ctrl+Alt+R` on Windows). It restores a minimized card, shows a hidden card, or focuses an already visible card. If configured registration fails, try the default; if that fails, log and continue. |
-| Instance/exit | Only one instance. A second launch creates no second card/Tray icon and brings the existing card to attention. `Exit` and closing the card save bounds, remove Tray, and terminate. |
-| Displays | Recovery uses the primary display. Partly visible saved bounds remain; only wholly non-overlapping bounds fall back. |
+| 卡片 | 无边框、半透明、圆角、可调整大小的卡片。背景透明度不得使文字透明。 |
+| 位置 | `state` 缺失、无效或位于屏幕外时，使用配置的尺寸，放置在主显示器工作区右下角，并遵守配置的边距。 |
+| 拖动和缩放 | 可拖动背景、标题、空白区域或空状态。可从边缘/角落缩放。Checkbox、文本、按钮、菜单、banner 和 dialog 不可拖动。文本可选择/复制。 |
+| 窗口存在方式 | 不 Always-on-Top；普通窗口可以覆盖它。它不出现在 Taskbar 中，并且在 Windows 允许时不应出现在 `Alt+Tab` 中。 |
+| 滚动/布局 | 文本换行，不出现水平滚动条。溢出时使用普通垂直滚动条；checkbox 与文本第一行对齐。 |
+| 恢复快捷键 | 注册 `settings.shortcut.show`，默认 `CommandOrControl+Alt+R`（Windows 上为 `Ctrl+Alt+R`）。它会恢复最小化卡片、显示隐藏卡片，或聚焦已可见卡片。配置的注册失败时，尝试默认值；仍失败则记录日志并继续。 |
+| 实例/退出 | 仅允许一个实例。第二次启动不创建第二张卡片/Tray icon，而是将现有卡片带到前台。`Exit` 和关闭卡片会保存边界、移除 Tray 并终止。 |
+| 显示器 | 恢复时使用主显示器。部分可见的已保存边界保留；仅完全不重叠的边界才回退。 |
 
-The Tray icon is a best-effort menu entry and may be invisible in some Windows environments. Clicking it does nothing; there is no Tray Hide/Show command. `Win+D` may hide the card; use the global shortcut to recover it.
+Tray icon 是尽力提供的菜单入口，在某些 Windows 环境中可能不可见。单击它不执行任何操作；不存在 Tray `Hide`/`Show` 命令。`Win+D` 可能隐藏卡片；请使用全局快捷键恢复它。
 
-## Controls, menus, and keyboard interaction
+## 控件、菜单和键盘交互
 
-| Control | Behavior |
+| 控件 | 行为 |
 | --- | --- |
-| `Edit` | Opens the fixed `data\reminders.md` with the configured editor executable. |
-| View selector | Shows current view and directly chooses `Active`, `All open`, or `Completed`. The selected card-menu item has an accent state. |
-| Completed grouping | Appears only in Completed; chooses `By date` or `By type`. It starts at `By date` and persists only for the current app run. |
-| `...` | Contains only `Reload reminders`, `Reload settings`, separator, `Exit`. |
+| `Edit` | 使用配置的 editor executable 打开固定的 `data\reminders.md`。 |
+| View selector | 显示当前 view，并直接选择 `Active`、`All open` 或 `Completed`。选中的 card-menu item 具有 accent 状态。 |
+| Completed grouping | 仅在 Completed 中出现；选择 `By date` 或 `By type`。初始为 `By date`，且仅在当前 app run 中保持。 |
+| `...` | 仅包含 `Reload reminders`、`Reload settings`、分隔线和 `Exit`。 |
 
-Opening one card menu closes another. A trigger click, outside click, or `Escape` closes card menus; `Escape` does not dismiss a banner or completion dialog. At minimum width, controls wrap and the Completed grouping menu remains in the card.
+打开一个 card menu 会关闭其他 card menu。单击触发器、卡片外部或按 `Escape` 会关闭 card menus；`Escape` 不会关闭 banner 或 completion dialog。处于最小宽度时，控件会换行，Completed grouping menu 仍保留在卡片内。
 
-Right-click anywhere on the card (including text, checkbox, heading, blank area, and empty state) suppresses the browser menu and opens:
+在卡片任意位置右键（包括文本、checkbox、标题、空白区域和空状态）会抑制 browser menu 并打开：
 
 ```text
 Edit reminders
@@ -49,25 +49,25 @@ Reload settings
 Exit
 ```
 
-The native `View` submenu has exactly one native checkmark. The available Tray uses the same menu. Right-click never toggles a checkbox. Every launch begins in `Active`; neither view nor grouping is stored.
+原生 `View` submenu 恰有一个 native checkmark。可用的 Tray 使用相同菜单。右键绝不切换 checkbox。每次启动均从 `Active` 开始；view 和 grouping 均不存储。
 
-## Reminder Markdown (`data\reminders.md`)
+## Reminder Markdown（`data\reminders.md`）
 
-`reminders.md` is the sole reminder-content and completion-state source, stored as UTF-8. Loading/reloading never repairs, reorders, or normalizes it. A checkbox changes only controlled checklist line(s), preserves unknown lines and order, and preserves existing `CRLF`, `LF`, or `CR` endings.
+`reminders.md` 是唯一的 reminder-content 和 completion-state 来源，以 UTF-8 存储。加载/重新加载绝不修复、重排或规范化它。Checkbox 只更改受控 checklist line，保留未知行及顺序，并保留已有的 `CRLF`、`LF` 或 `CR` 行结尾。
 
-| Source form | Meaning |
+| 源形式 | 含义 |
 | --- | --- |
-| `## Heading` | Group heading only at column 1 with exactly `##` then one space. It applies to later recognized Tasks until another heading. Empty headings are allowed. |
-| `- [ ] Text` | Open Task. |
-| `- [x] Text`, `- [X] Text` | Completed Task. App writes use lowercase `x`. |
-| Leading whitespace before a supported checklist | Recognized Task, normally independent; indentation is retained when written. |
-| Everything else | Preserved but not displayed: paragraphs, other heading levels, malformed checklists, unsupported checkbox values, and other Markdown. |
+| `## Heading` | 仅当位于第 1 列、恰为 `##` 后接一个空格时才是 group heading。它作用于之后的已识别 Task，直到下一个 heading。允许空 heading。 |
+| `- [ ] Text` | Open Task。 |
+| `- [x] Text`、`- [X] Text` | Completed Task。App 写入时使用小写 `x`。 |
+| 支持的 checklist 前的 leading whitespace | 已识别的 Task，通常是独立 Task；写入时保留缩进。 |
+| 其他所有内容 | 保留但不显示：paragraph、其他 heading level、malformed checklist、不支持的 checkbox 值及其他 Markdown。 |
 
-A checklist needs exactly `- `, `[ ]`/`[x]`/`[X]`, and one following space; text may be empty. Tasks before a heading are ungrouped and render before heading groups.
+一条 checklist 必须严格为 `- `、`[ ]`/`[x]`/`[X]`，再跟一个空格；文本可以为空。heading 之前的 Tasks 没有分组，并显示在 heading groups 之前。
 
 ### Task trees
 
-A tree begins only at a column-1 checklist. Its children are only immediately consecutive following checklist lines with **exactly** one Tab or four spaces. A blank line, ordinary line, heading, top-level Task, two/eight-space indentation, deeper indentation, or malformed line ends the run. Trees have one child level only.
+树仅以第 1 列的 checklist 开始。其 children 只能是后续紧邻的、恰好缩进一个 Tab 或四个空格的 checklist 行。空行、普通行、heading、top-level Task、两/八个空格缩进、更深缩进或 malformed 行均会结束该连续区间。树只有一个 child level。
 
 ```markdown
 - [ ] Plan
@@ -78,83 +78,83 @@ A tree begins only at a column-1 checklist. Its children are only immediately co
         - [ ] Eight spaces
 ```
 
-`Plan`, `First`, and `Second` form one tree; the last two are independent Tasks.
+`Plan`、`First` 和 `Second` 构成一棵树；最后两项是独立 Task。
 
 ## Inline metadata
 
-Only lowercase metadata is special. All recognized metadata is hidden from Task text; removing it also removes adjacent horizontal separator whitespace so visible words do not gain double spaces. Differently cased forms, such as `[Start::2026-09-01]`, remain visible ordinary text.
+只有小写 metadata 具有特殊含义。所有已识别 metadata 都从 Task 文本中隐藏；移除时也会移除相邻的水平分隔空白，以免可见词语之间出现双空格。不同大小写的形式（例如 `[Start::2026-09-01]`）仍作为可见普通文本。
 
-| Marker | Recognition | Write behavior |
+| Marker | 识别规则 | 写入行为 |
 | --- | --- | --- |
-| `[completion::anything]` | Every lowercase marker, regardless of position/value. | Completing removes all and appends one current marker; restoring removes all. |
-| `[start::anything]` | First lowercase marker left-to-right supplies start value; all lowercase starts are hidden. | Normal toggles retain it in place. |
-| `[repeat::anything]` | All lowercase repeat markers are hidden. Only `workday`, `week`, `month` are supported recurrence values. | Only a valid recurrence replaces its unique start marker. |
+| `[completion::anything]` | 每一个小写 marker，无论位置/值为何。 | 完成时移除全部并追加一个当前 marker；恢复时移除全部。 |
+| `[start::anything]` | 从左到右第一个小写 marker 提供 start 值；所有小写 start 都隐藏。 | 普通切换时原位保留。 |
+| `[repeat::anything]` | 所有小写 repeat marker 都隐藏。仅 `workday`、`week`、`month` 是受支持的 recurrence 值。 | 只有有效 recurrence 才会替换其唯一的 start marker。 |
 
-Completing an ordinary open Task produces `- [x]`, removes all lowercase completion markers, and appends `[completion::YYYY-MM-DD]` for Today. Restoring produces `- [ ]` and removes all lowercase completion markers, so there is no history. Start/repeat/unknown text, indentation, order, and line endings remain. An empty Task becomes `- [x] [completion::YYYY-MM-DD]`. Historical completed lines without metadata remain restorable. Loading never backfills dates.
+完成普通 open Task 会生成 `- [x]`，移除所有小写 completion markers，并为 Today 追加 `[completion::YYYY-MM-DD]`。恢复会生成 `- [ ]` 并移除所有小写 completion markers，因此不保留历史。Start/repeat/unknown 文本、缩进、顺序和行结尾保持不变。空 Task 会变为 `- [x] [completion::YYYY-MM-DD]`。没有 metadata 的历史 completed lines 仍可恢复。加载绝不回填日期。
 
 ## Views
 
-All views retain source order except Completed date sections. A heading appears only when it has visible Tasks. An empty view keeps the card open and displays that view's configured empty-state title/message.
+除 Completed date sections 外，所有 views 都保留源顺序。Heading 仅当其有可见 Tasks 时显示。空 view 保持卡片打开，并显示该 view 配置的 empty-state title/message。
 
 ### Active
 
-- Shows only open independent Tasks.
-- Hides an independent Task only when its first lowercase start value has shape `YYYY-MM-DD` and is lexically later than Today. This deliberately does not require a real date: `2026-99-99` is not filtered.
-- Shows an open tree when it has at least one unfinished child not future-filtered, **or** all children are completed.
-- A visible tree includes Main and all direct children, including completed/future children. Main start metadata does not decide tree visibility.
+- 仅显示 open 独立 Tasks。
+- 仅当独立 Task 的第一个小写 start 值具有 `YYYY-MM-DD` 形式，且按字典序晚于 Today 时才隐藏它。这里刻意不要求真实日期：`2026-99-99` 不会被过滤。
+- 一个 open tree 在至少有一个未完成 child 未被 future-filtered 时显示，**或者**在所有 children 均已完成时显示。
+- 可见树包含 Main 和所有 direct children，包括 completed/future children。Main 的 start metadata 不决定树是否可见。
 
 ### All open
 
-Shows every open independent Task, including future ones. It shows an open tree with all direct children, regardless of child completion/start; a completed Main hides the whole tree. Completed independent Tasks are hidden.
+显示每个 open 独立 Task，包括 future Tasks。只要 Main 未完成，就显示该 open tree 及所有 direct children，不考虑 child completion/start；completed Main 会隐藏整棵树。Completed 独立 Tasks 被隐藏。
 
 ### Completed
 
-Shows completed independent Tasks and an entire tree only when its Main is completed. A completed child of an open Main is not independently shown. Start metadata does not filter this view.
+显示 completed 独立 Tasks，且仅当 Main 已完成时显示整棵树。Open Main 的 completed child 不会独立显示。Start metadata 不过滤此 view。
 
-`By date` is the default:
+`By date` 是默认方式：
 
-1. An independent Task needs exactly one lowercase `[completion::YYYY-MM-DD]` containing a real calendar date.
-2. A tree uses its Main's date, never a child's.
-3. Valid dates sort newest first; source order remains within each date.
-4. Missing, invalid, duplicate, historical, or differently cased completion markers go in final `No recorded date`.
+1. 独立 Task 必须恰有一个包含真实日历日期的小写 `[completion::YYYY-MM-DD]`。
+2. 树使用其 Main 的日期，绝不使用 child 的日期。
+3. 有效日期按从新到旧排序；每个日期内保留源顺序。
+4. 缺失、无效、重复、历史或不同大小写的 completion markers 都归入最后的 `No recorded date`。
 
-`By type` uses current `##` headings and source order; ungrouped completed Tasks remain before heading groups. Changing grouping never changes Markdown.
+`By type` 使用当前 `##` headings 和源顺序；未分组的 completed Tasks 位于 heading groups 之前。改变 grouping 绝不改变 Markdown。
 
 ## Tree checkbox actions
 
-| Action | Result |
+| 操作 | 结果 |
 | --- | --- |
-| Toggle sub-task | Ordinary one-line toggle, except the restoration rule below. |
-| Complete open Main with 0–1 unfinished child | Complete Main plus every originally unfinished direct child, using one Today date. Existing completed children do not change. |
-| Complete open Main with 2+ unfinished children | Show modal `Complete task?`; it blocks card interaction. `Cancel` writes nothing. `Confirm` rereads/revalidates then bulk-completes. |
-| Restore completed Main | Restore only Main; leave children unchanged. |
-| Restore completed child of completed tree | Restore that child and Main; leave other children unchanged. |
+| 切换 sub-task | 普通单行切换，但下方恢复规则除外。 |
+| 完成带有 0–1 个未完成 child 的 open Main | 完成 Main 及每个原本未完成的 direct child，使用同一个 Today 日期。已有的 completed children 不变。 |
+| 完成带有 2+ 个未完成 child 的 open Main | 显示 modal `Complete task?`；它会阻止卡片交互。`Cancel` 不写入。`Confirm` 会重新读取/验证，再批量完成。 |
+| 恢复 completed Main | 只恢复 Main；children 保持不变。 |
+| 恢复 completed tree 的 child | 恢复该 child 和 Main；其他 children 保持不变。 |
 
-A Main or sub-task carrying a lowercase repeat marker is blocked rather than handled as ordinary completion.
+携带小写 repeat marker 的 Main 或 sub-task 会被阻止，不按普通 completion 处理。
 
-## Start dates and recurrence
+## Start dates 和 recurrence
 
-Start dates affect only Active filtering. They do not reorder Tasks, affect All open/Completed, or display themselves.
+Start dates 仅影响 Active filtering。它们不重排 Tasks，不影响 All open/Completed，也不会自行显示。
 
-A valid recurring Task is an **open independent Task** with exactly one lowercase start marker containing a real calendar date and exactly one lowercase repeat marker with `workday`, `week`, or `month`. In Active/All open it displays its raw start as a Schedule Anchor after Task text, at item font size in lighter color. The anchor is nonbreaking and may move as a whole to the next line. Completed, normal, invalid, Main, and sub-task items show no anchor.
+有效 recurring Task 是同时满足下列条件的 **open 独立 Task**：恰有一个包含真实日历日期的小写 start marker，且恰有一个值为 `workday`、`week` 或 `month` 的小写 repeat marker。它在 Active/All open 中于 Task 文本后显示原始 start 作为 Schedule Anchor，使用 item font size 和较浅颜色。Anchor 不换行，且可以整体移至下一行。Completed、normal、invalid、Main 和 sub-task items 不显示 anchor。
 
 ```markdown
 - [ ] Weekly review [start::2026-08-24] [repeat::week]
 ```
 
-Clicking a valid recurring checkbox leaves `- [ ]`, creates no completion marker, and replaces only its unique start marker:
+单击有效 recurring checkbox 时保留 `- [ ]`，不创建 completion marker，并且仅替换其唯一 start marker：
 
-| Repeat | Next start |
+| Repeat | 下一个 start |
 | --- | --- |
-| `week` | Seven calendar days later. |
-| `month` | Same next-month day, or month end (`2026-01-31` → `2026-02-28`). |
-| `workday` | First listed workday strictly later than current start. Current start need not be a workday. |
+| `week` | 七个日历日之后。 |
+| `month` | 下个月同一天，或该月月末（`2026-01-31` → `2026-02-28`）。 |
+| `workday` | 严格晚于当前 start 的第一个列出的 workday。当前 start 不必是 workday。 |
 
-Each click advances one period. A resulting due/overdue start remains Active and can be clicked again. Any open Task with a lowercase repeat marker routes to recurrence validation. Missing/duplicate/invalid starts, duplicate/unsupported repeats, tree use, invalid workdays, or no later workday block the write—never guess or complete normally.
+每次单击推进一个周期。得到的已到期/逾期 start 保持在 Active 中，并可再次单击。任何携带小写 repeat marker 的 open Task 都会进入 recurrence validation。缺失/重复/无效的 starts、重复/不支持的 repeats、用于 tree、无效 workdays 或没有后续 workday 时，都会阻止写入——绝不猜测，也绝不按普通方式完成。
 
-## China workdays (`data\china-workdays.json`)
+## China workdays（`data\china-workdays.json`）
 
-This user-maintained, read-only file serves `[repeat::workday]`:
+这个由用户维护的只读文件服务于 `[repeat::workday]`：
 
 ```json
 [
@@ -164,35 +164,35 @@ This user-maintained, read-only file serves `[repeat::workday]`:
 ]
 ```
 
-It must be a non-empty JSON array of real `YYYY-MM-DD` strings in strict ascending order without duplicates. Invalid dates, nonstrings, duplicate/descending dates, empty/non-array JSON, unreadable JSON, or no date later than the Task start invalidates workday recurrence. Unlisted dates are not workdays. The app never downloads, generates, repairs, or writes this file. `Reload reminders` rereads it.
+它必须是非空 JSON array，其中包含严格递增且无重复的真实 `YYYY-MM-DD` strings。无效日期、非 strings、重复/降序日期、空/非 array JSON、无法读取的 JSON，或没有晚于 Task start 的日期，都会使 workday recurrence 无效。未列出的日期不是 workdays。App 绝不下载、生成、修复或写入此文件。`Reload reminders` 会重新读取它。
 
-## Settings (`data\settings.json`)
+## Settings（`data\settings.json`）
 
-Settings are a JSON object. Unknown fields are ignored. Missing/invalid individual fields fall back to defaults while valid siblings apply; unreadable/invalid whole JSON uses all defaults. The application does not rewrite user settings.
+Settings 是一个 JSON object。未知 fields 被忽略。缺失/无效的 individual fields 回退到 defaults，而有效 siblings 仍会应用；整体 JSON 无法读取/无效时使用全部 defaults。Application 不会重写用户 settings。
 
-| Field | Valid input | Default |
+| Field | 有效输入 | Default |
 | --- | --- | --- |
-| `window.defaultWidth`, `defaultHeight`, `minimumWidth`, `minimumHeight` | finite number `> 0` | `360`, `480`, `260`, `180` |
+| `window.defaultWidth`、`defaultHeight`、`minimumWidth`、`minimumHeight` | finite number `> 0` | `360`、`480`、`260`、`180` |
 | `window.initialPosition` | `"bottom-right"` | `"bottom-right"` |
 | `window.screenMargin` | finite number `>= 0` | `24` |
-| `window.backgroundColor` | six-digit hex color | `"#DCE6F2"` |
+| `window.backgroundColor` | 六位 hex color | `"#DCE6F2"` |
 | `window.backgroundOpacity` | finite `0..1` | `0.88` |
-| `window.cornerRadius`, `outerPadding` | finite number `>= 0` | `24`, `18` |
+| `window.cornerRadius`、`outerPadding` | finite number `>= 0` | `24`、`18` |
 | `text.fontFamily` | non-empty string | `-apple-system, BlinkMacSystemFont, "Segoe UI Variable", "Segoe UI", sans-serif` |
-| `text.itemFontSize`, `groupFontSize`, `groupFontWeight` | finite number `> 0` | `15`, `17`, `650` |
-| `text.itemColor`, `groupColor` | six-digit hex color | `"#40516B"`, `"#29405F"` |
-| `layout.groupSpacing`, `itemSpacing`, `checkboxTextSpacing` | finite number `>= 0` | `18`, `8`, `10` |
+| `text.itemFontSize`、`groupFontSize`、`groupFontWeight` | finite number `> 0` | `15`、`17`、`650` |
+| `text.itemColor`、`groupColor` | 六位 hex color | `"#40516B"`、`"#29405F"` |
+| `layout.groupSpacing`、`itemSpacing`、`checkboxTextSpacing` | finite number `>= 0` | `18`、`8`、`10` |
 | `checkbox.size` | finite number `> 0` | `18` |
-| `checkbox.accentColor`, `hoverColor` | six-digit hex color | `"#4A79B8"`, `"#315F9E"` |
-| `emptyState.activeTitle`, `activeMessage`, `allOpenTitle`, `allOpenMessage`, `completedTitle`, `completedMessage` | string; empty allowed | `"✓ All done"`, `"今天的提醒都完成了"`, `"All clear"`, `"No open reminders"`, `"No completed items"`, `"还没有已完成的提醒"` |
+| `checkbox.accentColor`、`hoverColor` | 六位 hex color | `"#4A79B8"`、`"#315F9E"` |
+| `emptyState.activeTitle`、`activeMessage`、`allOpenTitle`、`allOpenMessage`、`completedTitle`、`completedMessage` | string；允许为空 | `"✓ All done"`、`"今天的提醒都完成了"`、`"All clear"`、`"No open reminders"`、`"No completed items"`、`"还没有已完成的提醒"` |
 | `editor.command` | non-empty executable path string | `"C:\\Program Files\\Notepad++\\notepad++.exe"` |
 | `shortcut.show` | non-empty host shortcut string | `"CommandOrControl+Alt+R"` |
 
-`Reload settings` immediately applies appearance, empty text, editor command, shortcut, and minimum size. It does not move/resize an existing card; default size/position matter only when creating with unusable state.
+`Reload settings` 会立即应用 appearance、empty text、editor command、shortcut 和 minimum size。它不会移动/缩放已有卡片；default size/position 仅在创建且 state 不可用时才有意义。
 
-## Runtime state (`data\state.json`)
+## Runtime state（`data\state.json`）
 
-`state.json` is disposable, automatically maintained on Exit:
+`state.json` 是可丢弃的状态，由系统在 `Exit` 时自动维护：
 
 ```json
 {
@@ -200,32 +200,32 @@ Settings are a JSON object. Unknown fields are ignored. Missing/invalid individu
 }
 ```
 
-All four members must be finite JSON numbers; width/height must exceed zero. Saved dimensions are raised to current minimums. Missing, malformed, invalid, or wholly off-primary-work-area state falls back to default bounds. Deleting it is safe. It stores no Tasks, settings, view, grouping, errors, or history.
+四个成员都必须是 finite JSON numbers；width/height 必须大于零。保存的 dimensions 会提高到当前 minimums。缺失、malformed、无效或完全位于主显示器工作区外的 state 会回退到 default bounds。删除它是安全的。它不存储 Tasks、settings、view、grouping、errors 或 history。
 
-## Reload, persistence, and errors
+## Reload、持久化和 errors
 
-There are no file watchers. Save then explicitly reload for predictable refresh; view changes and successful checkbox actions also reread on-disk reminders. `Reload reminders` rereads reminders and workdays; `Reload settings` rereads settings only.
+没有 file watchers。保存后需显式 reload 以实现可预测刷新；view changes 和成功的 checkbox actions 也会重新读取磁盘 reminders。`Reload reminders` 重新读取 reminders 和 workdays；`Reload settings` 仅重新读取 settings。
 
-A checkbox rereads, validates its controlled target, writes UTF-8, then reparses persisted content before updating the card. On write failure it logs `console.error()`, rereads disk, and never presents a fictional success. There is no locking, merge, or conflict resolution.
+Checkbox 会重新读取、验证其受控目标、写入 UTF-8，然后在更新卡片前重新解析持久化内容。写入失败时，它会记录 `console.error()`、重新读取磁盘，并且绝不显示虚假的成功。不存在 locking、merge 或 conflict resolution。
 
-Recoverable user-command errors log and show a dismissible inline banner with stable code and Chinese guidance. When a controlled target exists, it becomes red/bold. Dismissing leaves highlight; successful `Reload reminders` clears banner/highlight. Errors without a target highlight no Task.
+可恢复的 user-command errors 会记录日志，并显示带有稳定 code 和中文指引的可关闭 inline banner。当受控目标存在时，它会显示为 red/bold。关闭 banner 会保留 highlight；成功的 `Reload reminders` 会清除 banner/highlight。没有目标的 errors 不高亮任何 Task。
 
-| Code | Outcome |
+| Code | 结果 |
 | --- | --- |
-| `RECURRENCE_TASK_NOT_INDEPENDENT` | Repeat marker on Main/sub-task; no write. |
-| `RECURRENCE_START_MARKER_INVALID` | Not exactly one real lowercase start date; no write. |
-| `RECURRENCE_REPEAT_MARKER_INVALID` | Not exactly one supported lowercase repeat; no write. |
-| `WORKDAY_SCHEDULE_INVALID` | Workday contract failure; no workday write. |
-| `WORKDAY_SCHEDULE_EXHAUSTED` | No later workday; no write. |
-| `REMINDER_TOGGLE_FAILED` | Write/reference failure; reload disk state. |
-| `REMINDER_LOAD_FAILED` | Reminder read failure; affected load is empty; explicit reload reports it. |
-| `REMINDER_EDITOR_OPEN_FAILED` | Configured editor unavailable; no fallback editor. |
-| `SETTINGS_RELOAD_FAILED` | Settings read failure; apply defaults. |
+| `RECURRENCE_TASK_NOT_INDEPENDENT` | Main/sub-task 上存在 repeat marker；不写入。 |
+| `RECURRENCE_START_MARKER_INVALID` | 并非恰有一个真实的小写 start date；不写入。 |
+| `RECURRENCE_REPEAT_MARKER_INVALID` | 并非恰有一个受支持的小写 repeat；不写入。 |
+| `WORKDAY_SCHEDULE_INVALID` | Workday contract 失败；不执行 workday 写入。 |
+| `WORKDAY_SCHEDULE_EXHAUSTED` | 没有后续 workday；不写入。 |
+| `REMINDER_TOGGLE_FAILED` | 写入/reference 失败；重新加载磁盘状态。 |
+| `REMINDER_LOAD_FAILED` | Reminder 读取失败；受影响的 load 为空；显式 reload 会报告它。 |
+| `REMINDER_EDITOR_OPEN_FAILED` | 配置的 editor 不可用；不使用 fallback editor。 |
+| `SETTINGS_RELOAD_FAILED` | Settings 读取失败；应用 defaults。 |
 
-## Limitations and non-goals
+## 限制和非目标
 
-- No in-card editor, Settings UI, search, date picker, completion history, automatic reload, or persisted grouping.
-- No full Markdown display; no tree depth beyond direct children; no progress/automatic parent state.
-- No start/repeat metadata repair, automatic scheduling, date download, workday generation, calendar regions, or recurrence beyond workday/week/month.
-- No file locks, merge/conflict handling, or concurrent-edit safety.
-- No Always-on-Top, WorkerW desktop embedding, custom scrollbar, multi-display placement contract, installer, auto-start/update, or guaranteed Tray visibility.
+- 没有 in-card editor、Settings UI、search、date picker、completion history、automatic reload 或 persisted grouping。
+- 没有完整 Markdown display；没有超过 direct children 的 tree depth；没有 progress/automatic parent state。
+- 没有 start/repeat metadata repair、automatic scheduling、date download、workday generation、calendar regions，或 workday/week/month 以外的 recurrence。
+- 没有 file locks、merge/conflict handling 或 concurrent-edit safety。
+- 没有 Always-on-Top、WorkerW desktop embedding、custom scrollbar、multi-display placement contract、installer、auto-start/update 或保证 Tray visibility。

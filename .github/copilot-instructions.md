@@ -26,6 +26,8 @@ validation:
 - Keep Reference as the behavior dictionary and How-to as task recipes. Put current module design,
   IPC, implementation rationale, and test-tool details in their dedicated architecture, decision,
   and acceptance documents when those documents are explicitly being maintained.
+- Write both documents in Chinese. Keep Markdown syntax, file paths, configuration keys, commands,
+  error codes, and established product terms in English where that is more precise.
 
 Completion requires reviewing every changed behavior against both documents; do not mark feature
 work complete while an AI or maintainer would need to inspect source code to recover a changed
