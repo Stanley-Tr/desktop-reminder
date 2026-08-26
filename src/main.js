@@ -92,21 +92,26 @@ if (!hasSingleInstanceLock) {
   });
 
   function registerIpcHandlers() {
-    ipcMain.handle('reminders:load', (_event, view) => reminderService.load(validateView(view)));
-    ipcMain.handle('reminders:toggle', async (_event, view, reference) => (
+    ipcMain.handle('reminders:load', (_event, view, completedGrouping) => reminderService.load(
+      validateView(view),
+      validateCompletedGrouping(completedGrouping)
+    ));
+    ipcMain.handle('reminders:toggle', async (_event, view, reference, completedGrouping) => (
       sendReminderOperationResult(await reminderService.toggle(
         validateView(view),
-        validateReminderReference(reference)
+        validateReminderReference(reference),
+        validateCompletedGrouping(completedGrouping)
       ))
     ));
-    ipcMain.handle('reminders:toggle-main-task', async (_event, view, reference, confirmed) => {
+    ipcMain.handle('reminders:toggle-main-task', async (_event, view, reference, confirmed, completedGrouping) => {
       if (typeof confirmed !== 'boolean') {
         throw new TypeError('Main task confirmation must be a boolean.');
       }
       const result = await reminderService.toggleMainTask(
         validateView(view),
         validateReminderReference(reference),
-        confirmed
+        confirmed,
+        validateCompletedGrouping(completedGrouping)
       );
       return result.confirmationRequired ? result : sendReminderOperationResult(result);
     });
@@ -114,7 +119,9 @@ if (!hasSingleInstanceLock) {
       changeView(view);
       return currentView;
     });
-    ipcMain.handle('reminders:reload', reloadReminders);
+    ipcMain.handle('reminders:reload', (_event, completedGrouping) => (
+      reloadReminders(validateCompletedGrouping(completedGrouping))
+    ));
     ipcMain.handle('settings:reload', reloadSettings);
     ipcMain.handle('app:open-context-menu', () => {
       trayManager.showWindowContextMenu(windowManager.window);
@@ -138,8 +145,8 @@ if (!hasSingleInstanceLock) {
     windowManager.window?.webContents.send('view:changed', currentView);
   }
 
-  async function reloadReminders() {
-    const reminderView = await reminderService.reload(currentView);
+  async function reloadReminders(completedGrouping = 'type') {
+    const reminderView = await reminderService.reload(currentView, completedGrouping);
     if (reminderView.operationErrorCode) {
       sendOperationError({ code: reminderView.operationErrorCode });
       return reminderView;
@@ -220,6 +227,14 @@ function validateView(view) {
   }
 
   return view;
+}
+
+function validateCompletedGrouping(grouping) {
+  if (grouping === undefined || grouping === 'type' || grouping === 'date') {
+    return grouping || 'type';
+  }
+
+  throw new TypeError('Completed reminder grouping must be date or type.');
 }
 
 function validateReminderReference(reference) {

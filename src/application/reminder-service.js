@@ -20,20 +20,20 @@ class ReminderService {
     this.hasLoadedWorkdaySchedule = false;
   }
 
-  async load(view) {
+  async load(view, completedGrouping = 'type') {
     try {
       const document = parseReminders(await this.reminderRepository.read());
       if (hasWorkdayRepeatMarker(document)) {
         await this.loadWorkdaySchedule(false);
       }
-      return getRemindersForView(document, view, formatLocalDate(this.now()));
+      return getRemindersForView(document, view, formatLocalDate(this.now()), completedGrouping);
     } catch (error) {
       console.error('Unable to load reminders.', error);
       return attachOperationError(createEmptyReminderView(), 'REMINDER_LOAD_FAILED');
     }
   }
 
-  async toggle(view, reference) {
+  async toggle(view, reference, completedGrouping = 'type') {
     let document;
 
     try {
@@ -45,16 +45,16 @@ class ReminderService {
     } catch (error) {
       console.error('Unable to toggle reminder.', error);
       return attachOperationError(
-        await this.load(view),
+        await this.load(view, completedGrouping),
         error.code || 'REMINDER_TOGGLE_FAILED',
         reference
       );
     }
 
-    return this.load(view);
+    return this.load(view, completedGrouping);
   }
 
-  async toggleMainTask(view, reference, confirmed) {
+  async toggleMainTask(view, reference, confirmed, completedGrouping = 'type') {
     try {
       const document = parseReminders(await this.reminderRepository.read());
       if (hasRepeatMarker(document, reference)) {
@@ -70,18 +70,18 @@ class ReminderService {
     } catch (error) {
       console.error('Unable to toggle main task.', error);
       return attachOperationError(
-        await this.load(view),
+        await this.load(view, completedGrouping),
         error.code || 'REMINDER_TOGGLE_FAILED',
         reference
       );
     }
 
-    return this.load(view);
+    return this.load(view, completedGrouping);
   }
 
-  async reload(view) {
+  async reload(view, completedGrouping = 'type') {
     const errorCode = await this.loadWorkdaySchedule(true);
-    const reminderView = await this.load(view);
+    const reminderView = await this.load(view, completedGrouping);
     const operationErrorCode = errorCode || reminderView.operationErrorCode;
     return operationErrorCode
       ? attachOperationError(reminderView, operationErrorCode)

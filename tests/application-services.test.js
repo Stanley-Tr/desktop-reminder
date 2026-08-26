@@ -44,6 +44,21 @@ test('reminder service returns the persisted all open view after a toggle', asyn
   assert.deepEqual(result.ungroupedItems.map((item) => item.text), ['Future']);
 });
 
+test('reminder service returns the requested completed grouping after a restore', async () => {
+  const repository = createReminderRepository([
+    '- [x] Newer [completion::2026-08-05]',
+    '- [x] Older [completion::2026-08-04]'
+  ].join('\n'));
+  const service = new ReminderService(repository);
+  const dateGrouped = await service.load('completed', 'date');
+
+  assert.deepEqual(dateGrouped.groups.map((group) => group.title), ['2026-08-05', '2026-08-04']);
+
+  const result = await service.toggle('completed', dateGrouped.groups[0].items[0].reference, 'date');
+
+  assert.deepEqual(result.groups.map((group) => group.title), ['2026-08-04']);
+});
+
 test('reminder service advances a recurring task and returns a blocking error code for invalid metadata', async () => {
   const repository = createReminderRepository([
     '- [ ] Workday [start::2026-08-14] [repeat::workday]',

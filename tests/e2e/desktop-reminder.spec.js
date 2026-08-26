@@ -178,6 +178,49 @@ test('does not display a schedule anchor for completed recurring tasks', async (
   await expect(window.locator('.reminder-schedule-anchor')).toHaveCount(0);
 });
 
+test('groups Completed items by date by default and retains a type choice during the session', async () => {
+  await expect(window.locator('#completed-grouping-container')).toBeHidden();
+
+  await selectView('Completed');
+  const groupingToggle = window.locator('#completed-grouping-toggle');
+  await expect(groupingToggle).toHaveText('By date');
+  await expect(window.getByRole('heading').allTextContents()).resolves.toEqual([
+    '2026-08-05',
+    '2026-08-04'
+  ]);
+
+  await groupingToggle.click();
+  const groupingMenu = window.locator('#completed-grouping-menu');
+  await expect(groupingMenu.getByRole('menuitem')).toHaveText(['By date', 'By type']);
+  await groupingMenu.getByRole('menuitem', { name: 'By type' }).click();
+  await expect(groupingToggle).toHaveText('By type');
+  await expect(window.getByRole('heading').allTextContents()).resolves.toEqual(['Work']);
+
+  await selectView('Active');
+  await expect(window.locator('#completed-grouping-container')).toBeHidden();
+  await selectView('Completed');
+  await expect(groupingToggle).toHaveText('By type');
+});
+
+test('keeps Completed controls and grouping menu inside the minimum-width card', async () => {
+  await application.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()[0].setSize(260, 300);
+  });
+  await selectView('Completed');
+
+  const cardBox = await window.locator('#card').boundingBox();
+  for (const selector of ['#edit-reminders', '#view-toggle', '#completed-grouping-toggle', '#more-actions']) {
+    const controlBox = await window.locator(selector).boundingBox();
+    assert.ok(controlBox.x >= cardBox.x);
+    assert.ok(controlBox.x + controlBox.width <= cardBox.x + cardBox.width);
+  }
+
+  await window.locator('#completed-grouping-toggle').click();
+  const groupingMenuBox = await window.locator('#completed-grouping-menu').boundingBox();
+  assert.ok(groupingMenuBox.x >= cardBox.x);
+  assert.ok(groupingMenuBox.x + groupingMenuBox.width <= cardBox.x + cardBox.width);
+});
+
 async function selectView(label) {
   await window.locator('#view-toggle').click();
   await window.locator('#view-menu').getByRole('menuitem', { name: label }).click();
@@ -201,8 +244,8 @@ async function writeFixtureData(directory) {
     '- [ ] Future item [start::2099-01-01]',
     '- [ ] Recurring item [start::2026-08-14] [repeat::workday]',
     '- [ ] Invalid recurring item [start::2020-01-01] [start::2020-01-02] [repeat::week]',
-    '- [x] Completed item [completion::old]',
-    '- [x] Completed recurring item [start::2026-08-14] [repeat::week]',
+    '- [x] Completed item [completion::2026-08-04]',
+    '- [x] Completed recurring item [completion::2026-08-05] [start::2026-08-14] [repeat::week]',
     '- [ ] Project',
     '    - [ ] First child',
     '    - [ ] Second child',

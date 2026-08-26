@@ -55,13 +55,21 @@ function parseReminders(markdown) {
   return { lines, items, taskTrees, childLineNumbers };
 }
 
-function getRemindersForView(document, view, today) {
+function getRemindersForView(document, view, today, completedGrouping = 'type') {
   if (view !== 'active' && view !== 'all-open' && view !== 'completed') {
     throw new RangeError(`Unsupported reminder view: ${view}`);
   }
 
   if (view === 'active' && (typeof today !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(today))) {
     throw new TypeError('Active reminder view requires a local date in YYYY-MM-DD format.');
+  }
+
+  if (view === 'completed' && completedGrouping === 'date') {
+    return getCompletedRemindersByDate(document);
+  }
+
+  if (view === 'completed' && completedGrouping !== 'type') {
+    throw new RangeError(`Unsupported completed reminder grouping: ${completedGrouping}`);
   }
 
   const groups = [];
@@ -85,6 +93,50 @@ function getRemindersForView(document, view, today) {
   }
 
   return { groups, ungroupedItems };
+}
+
+function getCompletedRemindersByDate(document) {
+  const groupsByDate = new Map();
+  const treesByMainLine = new Map(document.taskTrees.map((tree) => [tree.main.reference.lineNumber, tree]));
+
+  for (const item of document.items) {
+    if (document.childLineNumbers.has(item.reference.lineNumber)) {
+      continue;
+    }
+
+    const tree = treesByMainLine.get(item.reference.lineNumber);
+    const visibleItems = tree
+      ? getVisibleTreeItems(tree, 'completed')
+      : getVisibleStandaloneItems(document, item, 'completed');
+    if (visibleItems.length === 0) {
+      continue;
+    }
+
+    const completionDate = getCompletionDate(document, tree?.main || item) || 'No recorded date';
+    const group = groupsByDate.get(completionDate) || [];
+    group.push(...visibleItems);
+    groupsByDate.set(completionDate, group);
+  }
+
+  const datedGroups = [...groupsByDate.entries()]
+    .filter(([date]) => date !== 'No recorded date')
+    .sort(([leftDate], [rightDate]) => rightDate.localeCompare(leftDate))
+    .map(([title, items]) => ({ title, items }));
+  const undatedItems = groupsByDate.get('No recorded date');
+
+  if (undatedItems) {
+    datedGroups.push({ title: 'No recorded date', items: undatedItems });
+  }
+
+  return { groups: datedGroups, ungroupedItems: [] };
+}
+
+function getCompletionDate(document, item) {
+  const markers = Array.from(
+    getItemSourceText(document, item.reference).matchAll(/\[completion::([^\]]*)\]/g)
+  );
+
+  return markers.length === 1 && isCalendarDate(markers[0][1]) ? markers[0][1] : null;
 }
 
 function getVisibleTreeItems(tree, view, today) {

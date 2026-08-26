@@ -63,6 +63,41 @@ test('filters active and completed items without empty group headings', () => {
   });
 });
 
+test('groups completed display units by a strict main-task-owned completion date', () => {
+  const document = parseReminders([
+    '## Work',
+    '- [x] Older [completion::2026-08-01]',
+    '- [x] Latest [completion::2026-08-03]',
+    '- [x] Invalid [completion::2026-02-30]',
+    '- [x] Duplicate [completion::2026-08-02] [completion::2026-08-03]',
+    '- [x] Differently cased [Completion::2026-08-04]',
+    '- [x] Project [completion::2026-08-02]',
+    '    - [x] Completed child [completion::2026-08-04]',
+    '- [x] Historical'
+  ].join('\n'));
+
+  const completed = getRemindersForView(document, 'completed', undefined, 'date');
+
+  assert.deepEqual(completed, {
+    groups: [
+      { title: '2026-08-03', items: [document.items[1]] },
+      {
+        title: '2026-08-02',
+        items: [
+          { ...document.items[5], taskType: 'main-task' },
+          { ...document.items[6], taskType: 'sub-task' }
+        ]
+      },
+      { title: '2026-08-01', items: [document.items[0]] },
+      {
+        title: 'No recorded date',
+        items: [document.items[2], document.items[3], document.items[4], document.items[7]]
+      }
+    ],
+    ungroupedItems: []
+  });
+});
+
 test('toggles the exact referenced duplicate item and preserves unknown lines, order, and CRLF', () => {
   const source = '## Work\r\n- [ ] Duplicate\r\nunknown\r\n- [ ] Duplicate\r\n';
   const document = parseReminders(source);

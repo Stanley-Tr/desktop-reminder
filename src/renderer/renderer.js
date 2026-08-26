@@ -3,6 +3,9 @@ const content = document.querySelector('#content');
 const editButton = document.querySelector('#edit-reminders');
 const viewToggle = document.querySelector('#view-toggle');
 const viewMenu = document.querySelector('#view-menu');
+const completedGroupingContainer = document.querySelector('#completed-grouping-container');
+const completedGroupingToggle = document.querySelector('#completed-grouping-toggle');
+const completedGroupingMenu = document.querySelector('#completed-grouping-menu');
 const moreButton = document.querySelector('#more-actions');
 const moreMenu = document.querySelector('#more-menu');
 const operationError = document.querySelector('#operation-error');
@@ -10,6 +13,8 @@ const operationErrorMessage = document.querySelector('#operation-error-message')
 const dismissOperationErrorButton = document.querySelector('#dismiss-operation-error');
 let currentView = 'active';
 let operationErrorReference = null;
+let completedGrouping = 'date';
+let reminderRequestVersion = 0;
 const views = [
   { value: 'active', label: 'Active' },
   { value: 'all-open', label: 'All open' },
@@ -27,6 +32,7 @@ reminderApi.events.onRemindersChanged(async () => {
 reminderApi.events.onViewChanged((view) => {
   currentView = view;
   updateViewToggle();
+  updateCompletedGroupingControls();
   loadReminders();
 });
 reminderApi.events.onOperationError(showOperationError);
@@ -74,7 +80,7 @@ moreMenu.addEventListener('click', async (event) => {
   closeMenus();
   try {
     if (button.dataset.command === 'reload-reminders') {
-      await reminderApi.reminders.reload();
+      await reminderApi.reminders.reload(completedGrouping);
     } else if (button.dataset.command === 'reload-settings') {
       applySettings(await reminderApi.settings.reload());
       await loadReminders();
@@ -84,6 +90,22 @@ moreMenu.addEventListener('click', async (event) => {
   } catch (error) {
     console.error('Unable to run reminder command.', error);
   }
+});
+
+completedGroupingToggle.addEventListener('click', () => {
+  toggleMenu(completedGroupingMenu, completedGroupingToggle);
+});
+
+completedGroupingMenu.addEventListener('click', (event) => {
+  const button = event.target.closest('button[data-grouping]');
+  if (!button) {
+    return;
+  }
+
+  completedGrouping = button.dataset.grouping;
+  updateCompletedGroupingControls();
+  closeMenus();
+  loadReminders();
 });
 
 document.addEventListener('click', (event) => {
@@ -110,8 +132,11 @@ async function initialize() {
 }
 
 async function loadReminders() {
-  const reminderView = await reminderApi.reminders.load(currentView);
-  renderReminders(reminderView);
+  const requestVersion = ++reminderRequestVersion;
+  const reminderView = await reminderApi.reminders.load(currentView, completedGrouping);
+  if (requestVersion === reminderRequestVersion) {
+    renderReminders(reminderView);
+  }
 }
 
 function renderReminders(reminderView) {
@@ -156,6 +181,28 @@ function updateViewToggle() {
   }));
 }
 
+function updateCompletedGroupingControls() {
+  const visible = currentView === 'completed';
+  completedGroupingContainer.hidden = !visible;
+  completedGroupingToggle.textContent = `By ${completedGrouping}`;
+  completedGroupingMenu.replaceChildren(...['date', 'type'].map((grouping) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.role = 'menuitem';
+    button.dataset.grouping = grouping;
+    button.textContent = `By ${grouping}`;
+    if (grouping === completedGrouping) {
+      button.setAttribute('aria-current', 'true');
+    }
+    return button;
+  }));
+
+  if (!visible) {
+    completedGroupingMenu.hidden = true;
+    completedGroupingToggle.setAttribute('aria-expanded', 'false');
+  }
+}
+
 function toggleMenu(menu, button) {
   const willOpen = menu.hidden;
   closeMenus();
@@ -165,8 +212,10 @@ function toggleMenu(menu, button) {
 
 function closeMenus() {
   viewMenu.hidden = true;
+  completedGroupingMenu.hidden = true;
   moreMenu.hidden = true;
   viewToggle.setAttribute('aria-expanded', 'false');
+  completedGroupingToggle.setAttribute('aria-expanded', 'false');
   moreButton.setAttribute('aria-expanded', 'false');
 }
 
@@ -188,8 +237,13 @@ function createReminderItem(item) {
       return;
     }
 
-    const reminderView = await reminderApi.reminders.toggle(currentView, item.reference);
-    renderReminders(reminderView);
+    const requestVersion = ++reminderRequestVersion;
+    const reminderView = await reminderApi.reminders.toggle(
+      currentView,
+      item.reference,
+      completedGrouping
+    );
+    renderMutationResult(requestVersion, reminderView);
   });
 
   const text = document.createElement('span');
@@ -208,12 +262,21 @@ function createReminderItem(item) {
 }
 
 async function handleMainTaskToggle(item) {
-  const result = await reminderApi.reminders.toggleMainTask(currentView, item.reference, false);
+  const requestVersion = ++reminderRequestVersion;
+  const result = await reminderApi.reminders.toggleMainTask(
+    currentView,
+    item.reference,
+    false,
+    completedGrouping
+  );
   if (result.confirmationRequired) {
+    if (requestVersion !== reminderRequestVersion) {
+      return;
+    }
     showMainTaskConfirmation(item);
     return;
   }
-  renderReminders(result);
+  renderMutationResult(requestVersion, result);
 }
 
 function showMainTaskConfirmation(item) {
@@ -244,8 +307,14 @@ function showMainTaskConfirmation(item) {
   confirm.addEventListener('click', async () => {
     cancel.disabled = true;
     confirm.disabled = true;
-    const reminderView = await reminderApi.reminders.toggleMainTask(currentView, item.reference, true);
-    renderReminders(reminderView);
+    const requestVersion = ++reminderRequestVersion;
+    const reminderView = await reminderApi.reminders.toggleMainTask(
+      currentView,
+      item.reference,
+      true,
+      completedGrouping
+    );
+    renderMutationResult(requestVersion, reminderView);
   });
 
   actions.append(cancel, confirm);
@@ -295,6 +364,15 @@ function isOperationErrorTarget(reference) {
     && reference.expectedCompleted === operationErrorReference.expectedCompleted;
 }
 
+function renderMutationResult(requestVersion, reminderView) {
+  if (requestVersion === reminderRequestVersion) {
+    renderReminders(reminderView);
+    return;
+  }
+
+  loadReminders();
+}
+
 function isReminderReference(reference) {
   return Number.isInteger(reference?.lineNumber)
     && reference.lineNumber > 0
@@ -329,4 +407,5 @@ function applySettings(settings) {
 }
 
 updateViewToggle();
+updateCompletedGroupingControls();
 initialize().catch((error) => console.error('Unable to initialize renderer.', error));

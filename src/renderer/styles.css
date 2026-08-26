@@ -144,6 +144,10 @@ body {
   right: 0;
 }
 
+#completed-grouping-container .card-menu {
+  right: 0;
+}
+
 .more-button {
   min-width: 34px;
   padding: 7px;
@@ -190,6 +194,22 @@ body {
 .card-menu button[aria-current="true"] {
   background: var(--checkbox-accent-color);
   color: white;
+}
+
+@media (max-width: 330px) {
+  .content {
+    height: calc(100% - 92px);
+  }
+
+  .view-controls {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+
+  #completed-grouping-container .card-menu {
+    right: auto;
+    left: calc(-1 * var(--outer-padding));
+  }
 }
 
 .menu-separator {
