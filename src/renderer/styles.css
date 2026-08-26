@@ -49,6 +49,13 @@ body {
   overflow-y: auto;
 }
 
+.prototype-caption {
+  margin: 0 0 var(--item-spacing);
+  color: color-mix(in srgb, var(--item-color) 70%, white);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
 .operation-error {
   position: absolute;
   z-index: 3;
@@ -238,12 +245,17 @@ h2 {
   outline: 1px solid var(--checkbox-hover-color);
 }
 
-.reminder-item span {
+.reminder-item > .reminder-item-text {
   min-width: 0;
   user-select: text;
 }
 
-.reminder-item.operation-error-target span {
+.reminder-schedule-anchor {
+  color: color-mix(in srgb, var(--item-color) 62%, white);
+  white-space: nowrap;
+}
+
+.reminder-item.operation-error-target > .reminder-item-text {
   color: #b42318;
   font-weight: 700;
 }

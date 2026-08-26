@@ -53,6 +53,8 @@ test('renders only active items and hides inline metadata', async () => {
   await expect(window.getByRole('heading', { name: 'Work' })).toBeVisible();
   await expect(window.getByText('Active item', { exact: true })).toBeVisible();
   await expect(window.getByText('Future item', { exact: true })).toHaveCount(0);
+  await expect(window.locator('.reminder-schedule-anchor')).toHaveText('2026-08-14');
+  await expect(window.locator('.reminder-schedule-anchor')).toHaveCSS('white-space', 'nowrap');
   await expect(window.getByText('[start::2020-01-01]', { exact: true })).toHaveCount(0);
   await expect(window.getByText('[completion::old]', { exact: true })).toHaveCount(0);
 });
@@ -78,6 +80,7 @@ test('advances recurring tasks and shows a blocking error banner', async () => {
   await window.getByLabel('Toggle Recurring item').click();
   await expect.poll(async () => fs.readFile(path.join(dataDirectory, 'reminders.md'), 'utf8'))
     .toContain('- [ ] Recurring item [start::2026-08-17] [repeat::workday]');
+  await expect(window.locator('.reminder-schedule-anchor')).toHaveText('2026-08-17');
 
   await window.getByLabel('Toggle Invalid recurring item').click();
   await expect(window.locator('#operation-error')).toBeVisible();
@@ -168,6 +171,13 @@ test('selects all open directly and exposes only low-frequency More commands', a
   ]);
 });
 
+test('does not display a schedule anchor for completed recurring tasks', async () => {
+  await selectView('Completed');
+
+  await expect(window.getByText('Completed recurring item', { exact: true })).toBeVisible();
+  await expect(window.locator('.reminder-schedule-anchor')).toHaveCount(0);
+});
+
 async function selectView(label) {
   await window.locator('#view-toggle').click();
   await window.locator('#view-menu').getByRole('menuitem', { name: label }).click();
@@ -192,6 +202,7 @@ async function writeFixtureData(directory) {
     '- [ ] Recurring item [start::2026-08-14] [repeat::workday]',
     '- [ ] Invalid recurring item [start::2020-01-01] [start::2020-01-02] [repeat::week]',
     '- [x] Completed item [completion::old]',
+    '- [x] Completed recurring item [start::2026-08-14] [repeat::week]',
     '- [ ] Project',
     '    - [ ] First child',
     '    - [ ] Second child',

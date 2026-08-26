@@ -4,7 +4,11 @@
 
 Before editing, identify the task's authoritative requirements, affected behavior, and available validation. For scoped work, follow approved scope and non-goals; for maintenance work, make the smallest correction consistent with existing behavior. Do not infer permission to extend completed, historical, or unrelated work.
 
-Make small, reviewable changes. Avoid unrelated refactoring and speculative abstractions. Preserve existing user changes and do not revert work outside the task. Update authoritative documentation only when implemented behavior, decisions, or contracts change.
+Make small, reviewable changes. Avoid unrelated refactoring and speculative abstractions. Preserve existing user changes and do not revert work outside the task. For new feature work, publish the feature contract to
+`.scratch/<YYMMDD>-<NN>-<feature-slug>/spec.md` and update its associated tickets as applicable.
+`NN` is the zero-padded sequence of specs created on that local Windows date, beginning at `01`.
+The existing documents in `docs/` are read-only historical references during the workflow
+migration; do not revise them unless the user explicitly authorizes their migration.
 
 ### Change Authority
 
@@ -24,7 +28,22 @@ Report the implementation summary, changed files, validation commands and result
 
 ## Project Context
 
-Treat the approved documents in `docs/` as the implementation contract. An iteration is active only when its `Document Status` is `Proposed` or `In Progress`; do not use an `Implemented` iteration to authorize new work.
+For new work, the active `.scratch/<YYMMDD>-<NN>-<feature-slug>/spec.md` and any referenced
+ready-for-agent ticket are the implementation contract. Archived `docs/iterations/` documents
+never authorize new work.
+Existing `docs/product-spec.md`, `docs/architecture.md`, `docs/decisions.md`, and
+`docs/acceptance-test.md` remain read-only references for established product behavior, boundaries,
+decisions, and Windows validation until their content is migrated deliberately.
+
+## Feature Flow
+
+Use `/grill-with-docs` -> `/to-spec` -> `/prototype` -> `/implement` for UI or interaction changes.
+Do not start `/implement` until the user has reviewed and confirmed the prototype. Prototype code is
+throwaway; implement the confirmed behavior as production code.
+For UI or interaction prototypes, update the persistent `prototype` branch and its worktree. It
+extends the current Electron app and provides `npm run prototype` with isolated `.scratch` data.
+Do not use standalone HTML or create a branch per feature.
+For pure logic prototypes, use the Prototype skill's standalone HTML flow.
 
 Before changing code, read these files in order:
 
@@ -32,9 +51,12 @@ Before changing code, read these files in order:
 2. `docs/architecture.md` for module boundaries, data flow, IPC, and data ownership.
 3. `docs/decisions.md` for accepted tradeoffs and revisit conditions.
 4. `docs/acceptance-test.md` for Windows/Electron manual verification.
-5. The iteration document for the requested change, if one is active, for scope and Definition of Done.
+5. The active `.scratch/<YYMMDD>-<NN>-<feature-slug>/spec.md` and, if applicable, its referenced
+   ticket for scope and Definition of Done.
 
-In a conflict, the active iteration controls scope, the product spec controls behavior, and the architecture controls internal boundaries.
+In a conflict, the active `.scratch` specification controls new feature scope. Existing product and
+architecture documents remain constraints unless that specification explicitly records an approved
+change.
 
 ## Commands
 

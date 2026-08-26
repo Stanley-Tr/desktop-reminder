@@ -20,6 +20,10 @@ _Avoid_: Frequency, recurrence period
 The current start date from which a Recurring Task advances by exactly one Repeat Interval when closed.
 _Avoid_: Close date, today
 
+**Displayed Schedule Anchor**:
+The Schedule Anchor shown as an unbroken `YYYY-MM-DD` date-only, visually secondary inline value after one space following its valid, open, independent Recurring Task text whenever that Task is visible in Active or All open.
+_Avoid_: Start metadata text, due date
+
 **Repeat Marker**:
 Inline Markdown metadata that declares a Task's Repeat Interval.
 _Avoid_: Recurring label, cycle tag
@@ -103,3 +107,7 @@ _Avoid_: Terminal-only error, startup diagnostic
 **Operation Error Target**:
 The optional, validated Task reference attached to an Operation Error so the Renderer can identify one Task without using its text.
 _Avoid_: Task text match, inferred error item
+
+**Completion-Date Grouping**:
+A Completed-only presentation that groups completed Tasks by a single valid `YYYY-MM-DD` completion metadata value. Tasks with missing, invalid, or multiple completion metadata values belong to the fixed "No recorded date" group and are never inferred or rewritten.
+_Avoid_: Completion history, inferred completion date

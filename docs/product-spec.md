@@ -73,7 +73,7 @@ Desktop Reminder 是一个运行在 Windows 11 桌面上的轻量提醒控件。
 - 应保留不支持的原始内容，不得在切换 Checkbox 时主动删除或重排；
 - 某个分组在当前视图没有事项时，不显示该分组标题。
 - 事项行中的 `[completion::...]` 是 completion metadata，不显示在提醒文字中。
-- 事项行中的 `[start::...]` 是 start metadata，不显示在提醒文字中。
+- 事项行中的 `[start::...]` 是 start metadata，不显示在提醒文字中；仅有效、未完成、独立的循环 Task 在 `Active` 或 `All open` 中会额外显示其 Schedule Anchor 日期。
 
 Completion metadata 规则：
 
@@ -100,6 +100,7 @@ Repeat metadata 规则：
 - 如果推进后的日期仍不晚于 Windows 本地当天，Task 继续显示在 Active view，用户可再次关闭以逐次追赶遗漏周期。
 - 带 repeat tag 的 main-task 或 sub-task、缺失/重复/无效 start 或 repeat tag、无效工作日表或表中无后续工作日均阻止此次写入；用户修复数据并 `Reload reminders` 后重试。
 - 已完成且带 repeat tag 的独立 Task 在 Completed view 继续按普通 Task 的恢复规则处理，不执行循环推进。
+- 有效循环 Task 在 `Active` 或 `All open` 显示时，将其唯一真实日历日期的 start value 作为紧跟任务文字的 `YYYY-MM-DD` Schedule Anchor。日期与任务文字同字号、使用由 `settings.text.itemColor` 推导的较浅颜色；日期本身不可拆分，空间不足时整体换行。普通、无效、已完成或任务树中的 Task 不显示该日期。
 
 嵌套 Task 规则：
 

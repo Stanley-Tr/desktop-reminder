@@ -6,7 +6,7 @@ A lightweight Windows 11 desktop reminder card built with Electron and Vanilla J
 
 ## Status
 
-Stages 2–8 are implemented: Markdown reminders, persistence, settings/state handling, secure IPC, renderer, menus, configured external editing, recurring Tasks, inline operation errors, the silent launcher, and a configurable global show shortcut. On this Windows 11 / Electron 43 development environment, the Tray icon may not be visible; it is treated as a best-effort menu entry and does not block v0.1 delivery.
+Stages 2–9 are implemented: Markdown reminders, persistence, settings/state handling, secure IPC, renderer, menus, configured external editing, recurring Tasks with Schedule Anchor display, inline operation errors, the silent launcher, and a configurable global show shortcut. On this Windows 11 / Electron 43 development environment, the Tray icon may not be visible; it is treated as a best-effort menu entry and does not block v0.1 delivery.
 
 ## Environment
 
@@ -87,7 +87,7 @@ After saving the file, use `Reload reminders` from the card or Tray context menu
 
 ### Start and repeat metadata
 
-Lowercase metadata is hidden from the card:
+Lowercase metadata is hidden from the card, except that a valid open independent recurring Task shows its Schedule Anchor as a date-only value:
 
 ```markdown
 - [ ] Weekly review [start::2026-08-24] [repeat::week]
@@ -97,6 +97,7 @@ Lowercase metadata is hidden from the card:
 
 - `[start::YYYY-MM-DD]` hides an incomplete independent Task from Active view when its date is later than today.
 - A recurring Task must be an independent, unchecked Task with exactly one valid lowercase start marker and one supported lowercase repeat marker.
+- In Active and All open, a valid recurring Task displays its raw `YYYY-MM-DD` Schedule Anchor after its Task text. Completed, normal, invalid, and task-tree items do not display a date.
 - Closing `[repeat::week]` adds seven calendar days; `[repeat::month]` uses the same day next month or that month's last day; `[repeat::workday]` uses the next date in `data\china-workdays.json`.
 - A recurring close updates only the start marker and keeps the Task unchecked. If the next date is still today or overdue, it remains in Active view.
 - Invalid recurring metadata or an invalid workday schedule blocks the close. Correct the data, then use `Reload reminders`.
@@ -168,8 +169,7 @@ The application intentionally does not show error message boxes. Recoverable use
 - `docs/architecture.md`: modules, boundaries, data flow, IPC, and tests;
 - `docs/decisions.md`: important choices and revisit conditions;
 - `docs/acceptance-test.md`: manual Windows acceptance checklist;
-- `docs/iterations/v0.1-foundation.md`: foundation implementation scope;
-- `docs/iterations/v0.2-completion-marker.md`: completion metadata scope;
-- `docs/iterations/v0.7-recurring-tasks-and-operation-errors.md`: recurring Task and workday schedule scope;
-- `docs/iterations/v0.8-error-task-highlight.md`: generic operation-error Task highlight scope;
+- `docs/archive/iterations/`: historical implementation scopes;
+- `.scratch/<YYMMDD>-<NN>-<feature-slug>/spec.md`: active feature specification;
+- `.scratch/<YYMMDD>-<NN>-<feature-slug>/issues/`: optional ready-for-agent feature tickets;
 - `principles/software-design-principles.md`: reusable personal design principles, independent of this product.

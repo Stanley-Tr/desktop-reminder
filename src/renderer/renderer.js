@@ -3,6 +3,9 @@ const content = document.querySelector('#content');
 const editButton = document.querySelector('#edit-reminders');
 const viewToggle = document.querySelector('#view-toggle');
 const viewMenu = document.querySelector('#view-menu');
+const completedGroupingContainer = document.querySelector('#completed-grouping-container');
+const completedGroupingToggle = document.querySelector('#completed-grouping-toggle');
+const completedGroupingMenu = document.querySelector('#completed-grouping-menu');
 const moreButton = document.querySelector('#more-actions');
 const moreMenu = document.querySelector('#more-menu');
 const operationError = document.querySelector('#operation-error');
@@ -10,6 +13,8 @@ const operationErrorMessage = document.querySelector('#operation-error-message')
 const dismissOperationErrorButton = document.querySelector('#dismiss-operation-error');
 let currentView = 'active';
 let operationErrorReference = null;
+const prototypeMode = new URLSearchParams(window.location.search).get('prototype');
+let prototypeGrouping = 'date';
 const views = [
   { value: 'active', label: 'Active' },
   { value: 'all-open', label: 'All open' },
@@ -22,11 +27,22 @@ reminderApi.events.onSettingsChanged((settings) => {
 });
 reminderApi.events.onRemindersChanged(async () => {
   clearOperationError(true);
-  await loadReminders();
+  if (prototypeMode === 'completed-date-grouping' && currentView === 'completed') {
+    renderCompletedGroupingPrototype();
+  } else {
+    await loadReminders();
+  }
 });
 reminderApi.events.onViewChanged((view) => {
   currentView = view;
   updateViewToggle();
+  if (prototypeMode === 'completed-date-grouping') {
+    updateCompletedGroupingPrototypeControls();
+    if (currentView === 'completed') {
+      renderCompletedGroupingPrototype();
+      return;
+    }
+  }
   loadReminders();
 });
 reminderApi.events.onOperationError(showOperationError);
@@ -47,6 +63,21 @@ editButton.addEventListener('click', async () => {
 
 viewToggle.addEventListener('click', async () => {
   toggleMenu(viewMenu, viewToggle);
+});
+
+completedGroupingToggle.addEventListener('click', () => {
+  toggleMenu(completedGroupingMenu, completedGroupingToggle);
+});
+
+completedGroupingMenu.addEventListener('click', (event) => {
+  const button = event.target.closest('button[data-grouping]');
+  if (!button) {
+    return;
+  }
+
+  prototypeGrouping = button.dataset.grouping;
+  closeMenus();
+  renderCompletedGroupingPrototype();
 });
 
 viewMenu.addEventListener('click', async (event) => {
@@ -165,8 +196,10 @@ function toggleMenu(menu, button) {
 
 function closeMenus() {
   viewMenu.hidden = true;
+  completedGroupingMenu.hidden = true;
   moreMenu.hidden = true;
   viewToggle.setAttribute('aria-expanded', 'false');
+  completedGroupingToggle.setAttribute('aria-expanded', 'false');
   moreButton.setAttribute('aria-expanded', 'false');
 }
 
@@ -193,10 +226,84 @@ function createReminderItem(item) {
   });
 
   const text = document.createElement('span');
+  text.className = 'reminder-item-text';
   text.textContent = item.text;
+
+  if (item.scheduleAnchor) {
+    const scheduleAnchor = document.createElement('span');
+    scheduleAnchor.className = 'reminder-schedule-anchor';
+    scheduleAnchor.textContent = item.scheduleAnchor;
+    text.append(document.createTextNode(' '), scheduleAnchor);
+  }
 
   label.append(checkbox, text);
   return label;
+}
+
+function createPrototypeReminderItem(text, taskType) {
+  const label = document.createElement('label');
+  label.className = `reminder-item${taskType ? ` ${taskType}` : ''}`;
+
+  const checkbox = document.createElement('input');
+  checkbox.type = 'checkbox';
+  checkbox.checked = true;
+  checkbox.disabled = true;
+  checkbox.setAttribute('aria-label', `Completed prototype item: ${text}`);
+
+  const itemText = document.createElement('span');
+  itemText.className = 'reminder-item-text';
+  itemText.textContent = text;
+
+  label.append(checkbox, itemText);
+  return label;
+}
+
+function renderCompletedGroupingPrototype() {
+  const groups = prototypeGrouping === 'date'
+    ? [
+      { title: '2026-08-26', items: [['Release notes'], ['Project follow-up', 'main-task'], ['Prepare screenshots', 'sub-task'], ['Send review link', 'sub-task']] },
+      { title: '2026-08-25', items: [['Update reminder examples']] },
+      { title: 'No recorded date', items: [['Historical completed item']] }
+    ]
+    : [
+      { title: 'Work', items: [['Release notes'], ['Project follow-up', 'main-task'], ['Prepare screenshots', 'sub-task'], ['Send review link', 'sub-task']] },
+      { title: 'Personal', items: [['Update reminder examples'], ['Historical completed item']] }
+    ];
+
+  content.replaceChildren();
+  const caption = document.createElement('p');
+  caption.className = 'prototype-caption';
+  caption.textContent = 'PROTOTYPE - Completed grouping; checkboxes are disabled.';
+  content.append(caption);
+
+  for (const group of groups) {
+    const section = document.createElement('section');
+    const heading = document.createElement('h2');
+    heading.textContent = group.title;
+    section.append(heading, ...group.items.map(([text, taskType]) => createPrototypeReminderItem(text, taskType)));
+    content.append(section);
+  }
+
+  completedGroupingToggle.textContent = `By ${prototypeGrouping}`;
+  completedGroupingMenu.replaceChildren(...['date', 'type'].map((grouping) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.role = 'menuitem';
+    button.dataset.grouping = grouping;
+    button.textContent = `By ${grouping}`;
+    if (grouping === prototypeGrouping) {
+      button.setAttribute('aria-current', 'true');
+    }
+    return button;
+  }));
+}
+
+function updateCompletedGroupingPrototypeControls() {
+  completedGroupingContainer.hidden = currentView !== 'completed';
+  if (completedGroupingContainer.hidden) {
+    completedGroupingMenu.hidden = true;
+    completedGroupingToggle.setAttribute('aria-expanded', 'false');
+  }
 }
 
 async function handleMainTaskToggle(item) {
@@ -321,4 +428,13 @@ function applySettings(settings) {
 }
 
 updateViewToggle();
-initialize().catch((error) => console.error('Unable to initialize renderer.', error));
+if (prototypeMode === 'completed-date-grouping') {
+  document.title = 'PROTOTYPE - Completed date grouping';
+  moreButton.disabled = true;
+  editButton.disabled = true;
+  initialize()
+    .then(updateCompletedGroupingPrototypeControls)
+    .catch((error) => console.error('Unable to initialize Completed grouping prototype.', error));
+} else {
+  initialize().catch((error) => console.error('Unable to initialize renderer.', error));
+}

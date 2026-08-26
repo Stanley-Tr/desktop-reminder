@@ -510,3 +510,19 @@
 - 关闭 banner 后，错误 Task 仍保持红色加粗；
 - 成功 Reload 后，banner 消失且 Task 恢复常规样式；
 - 无 Task reference 的错误不会高亮任意 Task。
+
+### AT-38：循环 Task Schedule Anchor 显示
+
+**Steps**
+
+1. 添加有效、独立且未完成的循环 Task：`- [ ] Weekly review [start::2026-08-31] [repeat::week]`，执行 `Reload reminders`。
+2. 在 `Active` 和 `All open` 检查该 Task；将卡片缩窄以触发日期换行。
+3. 添加或切换到带相同 metadata 的已完成 Task，并检查 `Completed`。
+4. 添加普通 Task、无效循环声明和带 repeat marker 的 main-task/sub-task。
+
+**Expected**
+
+- `Active` 与 `All open` 中的有效循环 Task 显示 `Weekly review 2026-08-31`，不显示方括号、`start` 或 `repeat`；
+- 日期与任务文字同字号且更浅；空间不足时完整日期整体换行，不截断、不在日期字符间断行、无水平滚动条；
+- 已完成、普通、无效循环声明和任务树中的 Task 不显示 Schedule Anchor；
+- 关闭有效循环 Task 后，若该 Task 在当前 view 仍可见，日期立即显示推进后的 start value。

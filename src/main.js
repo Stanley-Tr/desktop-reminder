@@ -72,6 +72,9 @@ if (!hasSingleInstanceLock) {
       preloadPath: path.join(__dirname, 'preload.js'),
       settings,
       stateStore,
+      rendererQuery: process.env.DESKTOP_REMINDER_PROTOTYPE
+        ? { prototype: process.env.DESKTOP_REMINDER_PROTOTYPE }
+        : undefined,
       shouldAllowClose: () => isQuitting,
       onCloseRequested: exitApplication
     });

@@ -111,10 +111,10 @@ DesktopReminder/
 负责纯逻辑：
 
 - 解析支持的最小 Markdown 格式；
-- 提取 start metadata，并生成不含 start 或 completion metadata 的可见事项文字；
+- 提取 start metadata，并生成不含 start 或 completion metadata 的可见事项文字；仅为有效、未完成、独立循环 Task 向 Active / All open view model 提供受控的 Schedule Anchor；
 - 提取并隐藏小写 repeat metadata，严格验证独立循环 Task 的唯一 start/repeat 声明；
 - 保留原始行与稳定的行定位信息；
-- 根据 Application layer 显式传入的本地日期生成 Active / Completed view model；
+- 根据 Application layer 显式传入的本地日期生成 Active / All open / Completed view model；
 - 构建 `all-open` view model：独立 Task 按未完成状态过滤，任务树按 main-task 未完成状态聚合；
 - 在内存中切换指定 Checklist 行状态；恢复已完成任务树中的 sub-task 时，同时恢复其 main-task；
 - 根据显式传入的中国工作日表计算 workday、week 或 month 的下一循环日期，并只更新受控行的唯一 start marker；
@@ -220,6 +220,7 @@ Tray 不负责 Hide / Show；其可见性不阻塞 v0.1 交付。
 负责：
 
 - 渲染分组、事项与空状态；
+- 将受控 Schedule Anchor 作为有效循环 Task 文字后的日期型次级信息渲染；不得自行解析或验证 start/repeat metadata；
 - Active / All open / Completed UI，以及 card `Edit`、view pop-up 与 More menu；
 - CSS variables；
 - Checkbox 交互；

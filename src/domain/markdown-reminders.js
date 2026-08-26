@@ -77,7 +77,7 @@ function getRemindersForView(document, view, today) {
     const tree = treesByMainLine.get(item.reference.lineNumber);
     const visibleItems = tree
       ? getVisibleTreeItems(tree, view, today)
-      : getVisibleStandaloneItems(item, view, today);
+      : getVisibleStandaloneItems(document, item, view, today);
 
     for (const visibleItem of visibleItems) {
       addItemToView(visibleItem, groups, ungroupedItems, groupsByName);
@@ -116,16 +116,40 @@ function getVisibleTreeItems(tree, view, today) {
   ] : [];
 }
 
-function getVisibleStandaloneItems(item, view, today) {
+function getVisibleStandaloneItems(document, item, view, today) {
   if (view === 'all-open') {
-    return item.completed ? [] : [item];
+    return item.completed ? [] : [toStandaloneViewItem(document, item)];
   }
 
   if (item.completed !== (view === 'completed') || (view === 'active' && shouldHideFromActiveView(item, today))) {
     return [];
   }
 
-  return [item];
+  return [view === 'completed' ? item : toStandaloneViewItem(document, item)];
+}
+
+function toStandaloneViewItem(document, item) {
+  const scheduleAnchor = getRecurringScheduleAnchor(document, item);
+  return scheduleAnchor ? { ...item, scheduleAnchor } : item;
+}
+
+function getRecurringScheduleAnchor(document, item) {
+  if (item.completed || isTaskTreeItem(document, item.reference.lineNumber)) {
+    return null;
+  }
+
+  const sourceText = getItemSourceText(document, item.reference);
+  const startMarkers = Array.from(sourceText.matchAll(/\[start::([^\]]*)\]/g));
+  const repeatMarkers = Array.from(sourceText.matchAll(/\[repeat::([^\]]*)\]/g));
+
+  if (startMarkers.length !== 1
+    || !isCalendarDate(startMarkers[0][1])
+    || repeatMarkers.length !== 1
+    || !['workday', 'week', 'month'].includes(repeatMarkers[0][1])) {
+    return null;
+  }
+
+  return startMarkers[0][1];
 }
 
 function addItemToView(item, groups, ungroupedItems, groupsByName) {

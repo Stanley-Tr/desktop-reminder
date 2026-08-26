@@ -145,6 +145,46 @@ test('hides lowercase repeat metadata and preserves uppercase repeat text', () =
   assert.equal(document.items[0].text, 'Weekly review [Repeat::week]');
 });
 
+test('adds schedule anchors only to valid open independent recurring tasks in active and all open views', () => {
+  const document = parseReminders([
+    '- [ ] Valid [start::2026-08-14] [repeat::week]',
+    '- [ ] Duplicate start [start::2026-08-14] [start::2026-08-15] [repeat::week]',
+    '- [ ] Unknown repeat [start::2026-08-14] [repeat::year]',
+    '- [x] Completed [start::2026-08-14] [repeat::week]',
+    '- [ ] Parent [start::2026-08-14] [repeat::week]',
+    '    - [ ] Child'
+  ].join('\n'));
+
+  const activeItems = getRemindersForView(document, 'active', '2026-08-24').ungroupedItems;
+  const allOpenItems = getRemindersForView(document, 'all-open').ungroupedItems;
+  const completedItems = getRemindersForView(document, 'completed').ungroupedItems;
+
+  assert.deepEqual(
+    activeItems.map((item) => [item.text, item.scheduleAnchor]),
+    [
+      ['Valid', '2026-08-14'],
+      ['Duplicate start', undefined],
+      ['Unknown repeat', undefined],
+      ['Parent', undefined],
+      ['Child', undefined]
+    ]
+  );
+  assert.deepEqual(
+    allOpenItems.map((item) => [item.text, item.scheduleAnchor]),
+    [
+      ['Valid', '2026-08-14'],
+      ['Duplicate start', undefined],
+      ['Unknown repeat', undefined],
+      ['Parent', undefined],
+      ['Child', undefined]
+    ]
+  );
+  assert.deepEqual(
+    completedItems.map((item) => [item.text, item.scheduleAnchor]),
+    [['Completed', undefined]]
+  );
+});
+
 test('advances independent recurring tasks without completing them', () => {
   const source = [
     '- [ ] Workday [start::2026-08-14] [repeat::workday]',

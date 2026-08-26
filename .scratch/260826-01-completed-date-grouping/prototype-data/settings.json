@@ -1,0 +1,46 @@
+{
+  "window": {
+    "defaultWidth": 420,
+    "defaultHeight": 540,
+    "minimumWidth": 320,
+    "minimumHeight": 260,
+    "initialPosition": "bottom-right",
+    "screenMargin": 24,
+    "backgroundColor": "#DCE6F2",
+    "backgroundOpacity": 0.88,
+    "cornerRadius": 24,
+    "outerPadding": 18
+  },
+  "text": {
+    "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI Variable\", \"Segoe UI\", sans-serif",
+    "itemFontSize": 15,
+    "itemColor": "#40516B",
+    "groupFontSize": 17,
+    "groupColor": "#29405F",
+    "groupFontWeight": 650
+  },
+  "layout": {
+    "groupSpacing": 18,
+    "itemSpacing": 8,
+    "checkboxTextSpacing": 10
+  },
+  "checkbox": {
+    "size": 18,
+    "accentColor": "#4A79B8",
+    "hoverColor": "#315F9E"
+  },
+  "emptyState": {
+    "activeTitle": "All done",
+    "activeMessage": "No active reminders",
+    "allOpenTitle": "All clear",
+    "allOpenMessage": "No open reminders",
+    "completedTitle": "No completed items",
+    "completedMessage": "There are no completed reminders"
+  },
+  "editor": {
+    "command": "C:\\Program Files\\Notepad++\\notepad++.exe"
+  },
+  "shortcut": {
+    "show": "CommandOrControl+Alt+R"
+  }
+}

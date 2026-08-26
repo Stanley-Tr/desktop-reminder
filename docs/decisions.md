@@ -401,3 +401,23 @@ Markdown 继续是 Task 的唯一内容来源，日期和工作日规则可测�
 ### Consequences
 
 错误与具体 Task 的关联不依赖重复文字或 Renderer 推断，同时保持错误展示的一致入口。Main / Preload operation-error contract 增加可选受控 reference，但不扩大 Renderer 权限。
+
+---
+
+## D-022：仅显示有效开放循环 Task 的 Schedule Anchor
+
+**Status:** Accepted
+
+### Decision
+
+仅当未完成独立 Task 具有唯一真实日历日期的 lowercase start marker 和唯一受支持的 lowercase repeat marker 时，Active 与 All open 在任务文字后显示其原始 `YYYY-MM-DD` Schedule Anchor。日期是同字号、较浅颜色且不可拆分的行内次级信息。
+
+普通、无效、已完成或任务树中的 Task 不显示日期。日期由 Domain 随受控 reminder view model 提供；Renderer 不解析 Markdown、判断循环声明或转换日期。
+
+### Consequences
+
+用户可直接看到可操作循环 Task 的推进锚点，同时普通 Task 不会被 start metadata 干扰。已完成 repeat Task 继续按普通恢复规则处理，避免将不可循环的历史状态误表示为开放循环。
+
+### Revisit when
+
+需要为普通 Task 显示 start date、显示已完成循环的历史 anchor、提供日期本地化、排序或编辑 UI 时。

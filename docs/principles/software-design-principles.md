@@ -124,7 +124,7 @@
 - `docs/architecture.md`：架构、边界、依赖与扩展方向；
 - `docs/decisions.md`：关键取舍、替代方案、后果和重新评估条件；
 - `docs/acceptance-test.md`：可重复的手工验收；
-- `docs/iterations/`：每轮实施范围与完成定义。
+- `.scratch/<YYMMDD>-<NN>-<feature-slug>/spec.md` 与对应 `issues/`：每轮实施范围、完成定义与可选实施 ticket。
 
 遵循“专档专用、单一信息源”，避免在多份文档中复制同一规则。
 
