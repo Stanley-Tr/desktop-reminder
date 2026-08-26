@@ -5,7 +5,6 @@
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
-    "prototype:completed-date-grouping": "set \"DESKTOP_REMINDER_DATA_DIR=.scratch\\260826-01-completed-date-grouping\\prototype-data\" && set \"DESKTOP_REMINDER_PROTOTYPE=completed-date-grouping\" && electron .",
     "test": "node --test && playwright test"
   },
   "keywords": [],

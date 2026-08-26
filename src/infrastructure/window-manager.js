@@ -7,7 +7,6 @@ class WindowManager {
     preloadPath,
     settings,
     stateStore,
-    rendererQuery,
     shouldAllowClose,
     onCloseRequested
   }) {
@@ -15,7 +14,6 @@ class WindowManager {
     this.preloadPath = preloadPath;
     this.settings = settings;
     this.stateStore = stateStore;
-    this.rendererQuery = rendererQuery;
     this.shouldAllowClose = shouldAllowClose;
     this.onCloseRequested = onCloseRequested;
     this.window = null;
@@ -62,7 +60,7 @@ class WindowManager {
     this.window.webContents.on('did-fail-load', (_event, errorCode, errorDescription, validatedUrl) => {
       console.error(`Unable to load renderer at ${validatedUrl}: ${errorCode} ${errorDescription}`);
     });
-    await this.window.loadFile(this.htmlPath, { query: this.rendererQuery });
+    await this.window.loadFile(this.htmlPath);
 
     return this.window;
   }

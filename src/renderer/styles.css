@@ -49,13 +49,6 @@ body {
   overflow-y: auto;
 }
 
-.prototype-caption {
-  margin: 0 0 var(--item-spacing);
-  color: color-mix(in srgb, var(--item-color) 70%, white);
-  font-size: 12px;
-  line-height: 1.35;
-}
-
 .operation-error {
   position: absolute;
   z-index: 3;

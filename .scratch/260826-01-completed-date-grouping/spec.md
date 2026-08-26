@@ -93,6 +93,6 @@ running application process only; it is not written to user data or runtime stat
 - This feature replaces the archived iteration proposal for Completed date grouping.
 - Existing product, architecture, decision, and manual-acceptance documents are read-only
   migration references. They are not modified by this feature-workflow transition.
-- Prototype command: `npm run prototype:completed-date-grouping`. It runs the real Electron shell
-  with isolated prototype data and disabled checkboxes; review the `By date` / `By type` control
-  before implementation.
+- Persistent prototype: branch `prototype` at `c4003d3`, using the
+  `DesktopReminder-prototype` worktree and `npm run prototype`. It has isolated data and disabled
+  checkboxes; the `By date` / `By type` interaction is confirmed.
