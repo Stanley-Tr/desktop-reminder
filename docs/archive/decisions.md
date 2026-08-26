@@ -1,3 +1,5 @@
+# Archived: Desktop Reminder 设计决策记录
+
 # Desktop Reminder 设计决策记录
 
 ## D-001：采用 Electron + Vanilla JavaScript

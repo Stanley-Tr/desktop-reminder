@@ -7,9 +7,9 @@ Before editing, identify the task's authoritative requirements, affected behavio
 Make small, reviewable changes. Avoid unrelated refactoring and speculative abstractions. Preserve existing user changes and do not revert work outside the task. For new feature work, publish the feature contract to
 `.scratch/<YYMMDD>-<NN>-<feature-slug>/spec.md` and update its associated tickets as applicable.
 `NN` is the zero-padded sequence of specs created on that local Windows date, beginning at `01`.
-Maintain product documentation deliberately. User-facing product Reference and How-to documents
-describe the current product; architecture, decisions, and acceptance documents remain unchanged
-until the user explicitly authorizes their individual migration.
+审慎维护产品与技术文档。面向用户的产品 Reference 和 How-to 描述当前产品；
+`docs/implementation-architecture.md`、`docs/design-rationale.md` 与
+`docs/validation-guide.md` 分别描述当前技术契约、持久取舍和验证方法。
 
 ### Product Documentation Completion Gate
 
@@ -23,15 +23,27 @@ validation:
   recreate behaviorally equivalent software.
 - `docs/use-desktop-reminder.md` is the companion How-to. It must add or revise end-to-end scenarios
   with concrete inputs, user actions, and observable expected results for the feature.
-- Keep Reference as the behavior dictionary and How-to as task recipes. Put current module design,
-  IPC, implementation rationale, and test-tool details in their dedicated architecture, decision,
-  and acceptance documents when those documents are explicitly being maintained.
+- 保持 Reference 作为行为词典、How-to 作为任务操作方案。将当前模块设计与 IPC 放入
+  `docs/implementation-architecture.md`，持久实现取舍放入 `docs/design-rationale.md`，
+  测试工具细节和可移植验证场景放入 `docs/validation-guide.md`。
 - Write both documents in Chinese. Keep Markdown syntax, file paths, configuration keys, commands,
   error codes, and established product terms in English where that is more precise.
 
 Completion requires reviewing every changed behavior against both documents; do not mark feature
 work complete while an AI or maintainer would need to inspect source code to recover a changed
 product rule.
+
+### 技术文档完成门槛
+
+完成 feature work 后，除遵循产品文档门槛外，还必须维护适用的技术文档：
+
+- 技术边界、数据所有权、语义跨边界 API、安全能力限制或当前参考实现映射变化时，更新
+  `docs/implementation-architecture.md`。
+- 持久选择、其后果或重新评估触发条件变化时，更新 `docs/design-rationale.md`。
+- 可移植验证场景、所需证据或当前参考实现验证命令变化时，更新
+  `docs/validation-guide.md`。
+
+不得为满足当前文档要求编辑 `docs/archive/`；其中内容是历史记录。
 
 ### Change Authority
 
@@ -54,9 +66,9 @@ Report the implementation summary, changed files, validation commands and result
 For new work, the active `.scratch/<YYMMDD>-<NN>-<feature-slug>/spec.md` and any referenced
 ready-for-agent ticket are the implementation contract. Archived `docs/iterations/` documents
 never authorize new work.
-`docs/desktop-reminder-reference.md` and `docs/use-desktop-reminder.md` describe current
-user-facing behavior and operations. `docs/architecture.md`, `docs/decisions.md`, and
-`docs/acceptance-test.md` remain unchanged until their content is migrated deliberately.
+`docs/desktop-reminder-reference.md` 与 `docs/use-desktop-reminder.md` 描述当前面向用户的
+行为和操作。`docs/implementation-architecture.md`、`docs/design-rationale.md` 与
+`docs/validation-guide.md` 是当前有效的技术 Reference、Explanation 和 How-to。
 
 ## Feature Flow
 
@@ -70,16 +82,15 @@ For pure logic prototypes, use the Prototype skill's standalone HTML flow.
 
 Before changing code, read these files in order:
 
-1. `docs/desktop-reminder-reference.md` for current user-visible behavior and product rules.
-2. `docs/architecture.md` for module boundaries, data flow, IPC, and data ownership.
-3. `docs/decisions.md` for accepted tradeoffs and revisit conditions.
-4. `docs/acceptance-test.md` for Windows/Electron manual verification.
+1. `docs/desktop-reminder-reference.md`：当前用户可见行为和产品规则。
+2. `docs/implementation-architecture.md`：模块边界、数据流、IPC 和数据所有权。
+3. `docs/design-rationale.md`：持久取舍与重新评估条件。
+4. `docs/validation-guide.md`：可移植以及 Windows/Electron 验证。
 5. The active `.scratch/<YYMMDD>-<NN>-<feature-slug>/spec.md` and, if applicable, its referenced
    ticket for scope and Definition of Done.
 
-In a conflict, the active `.scratch` specification controls new feature scope. Existing product and
-architecture documents remain constraints unless that specification explicitly records an approved
-change.
+发生冲突时，活动 `.scratch` specification 控制新 feature 的范围。除非该 specification 明确
+记录已批准的变化，现有产品和 implementation architecture 文档仍是约束。
 
 ## Commands
 
@@ -90,7 +101,7 @@ From the repository root in Windows PowerShell:
 
 ## Architecture Invariants
 
-Follow `docs/architecture.md`. In particular:
+遵循 `docs/implementation-architecture.md`。尤其：
 
 - Keep domain logic pure and Electron-free.
 - Keep `src\main.js` as the composition root; do not place parsing, DOM work, or substantial business rules there.
@@ -115,4 +126,8 @@ Before asking the user to choose between UI designs, recommend the lowest-select
 
 ## Project Validation
 
-Test pure deterministic domain logic with `node:test` and `assert`; test stable Renderer, Preload, and IPC flows with the existing Playwright Electron suite. `npm test` runs both suites. Playwright must use the project Electron and must not download Chromium, Firefox, or WebKit unless the user explicitly approves the download. For runnable Electron changes, perform the runtime validation required by the task and its authoritative documents. Perform applicable Windows Shell manual checks against `docs\acceptance-test.md`.
+使用 `node:test` 与 `assert` 测试纯确定性 Domain 逻辑；使用现有 Playwright Electron suite 测试
+稳定的 Renderer、Preload 和 IPC 流程。`npm test` 运行两个套件。Playwright 必须使用项目
+Electron，除非用户明确批准，否则不得下载 Chromium、Firefox 或 WebKit。对可运行的 Electron
+变化，执行任务及权威文档要求的 runtime validation，并按 `docs\validation-guide.md` 完成适用的
+Windows Shell 手工检查。

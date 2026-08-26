@@ -122,9 +122,9 @@
 - `README.md`：使用、开发与排错；
 - `docs/desktop-reminder-reference.md`：当前产品能力、行为与用户可见限制；
 - `docs/use-desktop-reminder.md`：用户操作指南；
-- `docs/architecture.md`：架构、边界、依赖与扩展方向；
-- `docs/decisions.md`：关键取舍、替代方案、后果和重新评估条件；
-- `docs/acceptance-test.md`：可重复的手工验收；
+- `docs/implementation-architecture.md`：Reference，记录可移植的架构契约、边界与当前实现映射；
+- `docs/design-rationale.md`：Explanation，记录持久设计选择、替代方案、后果和重新评估条件；
+- `docs/validation-guide.md`：How-to，记录可移植的验证场景与当前实现的验证方法；
 - `.scratch/<YYMMDD>-<NN>-<feature-slug>/spec.md` 与对应 `issues/`：每轮实施范围、完成定义与可选实施 ticket。
 
 遵循“专档专用、单一信息源”，避免在多份文档中复制同一规则。

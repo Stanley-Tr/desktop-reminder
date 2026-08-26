@@ -1,0 +1,112 @@
+# Desktop Reminder 验证指南
+
+> Diátaxis 类型：**How-to**
+> 目标：证明当前实现或替代实现满足可观察的产品行为、持久化与安全边界。
+> 权威行为：请先阅读 [Desktop Reminder 参考](desktop-reminder-reference.md)；本指南不把 Electron、Node.js 或 Playwright 设为替代实现的必选工具。
+
+## 1. 准备可复现的验证环境
+
+1. 记录 Windows 版本、实现版本、显示器数量/缩放、当前本地日期和所用验证方法。
+2. 关闭正在运行的 Desktop Reminder；单实例验证必须从已知的一个运行实例开始。
+3. 使用隔离的测试数据副本，不要用日常 `data\` 进行破坏性测试。准备有效的外部编辑器路径，
+   并保留一个无效路径用于失败场景。
+4. 准备覆盖下列输入的 `reminders.md`：
+   - 至少两个 `##` 分组、无分组项、未知 Markdown、重复文字、`CRLF` 或其他既有换行；
+   - 未完成和完成项、缺失/无效/重复 completion metadata；
+   - 今天、未来和无效的 start；有效和无效的 week/month/workday repeat；
+   - 带 0–1 个及 2+ 未完成子项的 Main Task，以及无效缩进；
+   - 足够长的文本和足够多的项目以触发换行、滚动及空视图。
+5. 准备严格递增的 `china-workdays.json`，并分别准备无效、空和已耗尽的版本。准备有效和
+   无效 JSON 的 `settings.json` 与 `state.json`。
+
+替代实现可使用自己的测试框架、临时目录和自动化方法，但必须能保存下文要求的可观察证据。
+
+## 2. 验证产品行为与持久化
+
+按表逐项执行并记录输入、操作和结果。可将一个端到端场景覆盖多个相邻行，但不能省略预期。
+
+| 场景 | 操作 | 必须证明的结果 |
+| --- | --- | --- |
+| 三个视图 | 依次选择 `Active`、`All open`、`Completed`。 | Active 隐藏已完成与未来独立 Task；All open 显示未来开放独立 Task；Completed 仅按完成 Main Task 聚合树。源顺序及仅含可见 Task 的标题符合产品 Reference。 |
+| Completed 分组 | 在 Completed 中检查默认 `By date`，切换 `By type`，离开再返回。 | 有效完成日期降序，`No recorded date` 最后；按类型保留标题顺序；分组控件仅在 Completed 中显示，选择只保留本次运行。 |
+| 普通完成与恢复 | 切换一个普通 Task，然后在 Completed 中恢复它。 | 只修改目标 checklist 行；完成写一个当天 lowercase completion marker，恢复移除全部 lowercase completion marker；未知文本、缩进、顺序和换行不变。 |
+| 重复文本与过时引用 | 对重复文本中的一行操作；在操作前外部更改其目标行状态或位置。 | 只变更受控行；过时引用失败，绝不按文字误切换另一行。 |
+| Task tree | 对 0–1 个与 2+ 未完成子项的 Main Task 完成；取消和确认；再恢复子项。 | 需要时确认对话框阻止其他卡片操作；Cancel 不写入；Confirm 使用同一 Today 完成原本未完成的直接子项；恢复子项同时恢复 Main，其他子项不变。 |
+| start 与三种循环 | 检查 future start；分别关闭 week、month、workday 循环 Task。 | future 标准 start 仅从 Active 隐藏；有效循环仅更新唯一 start、保持未完成，并按七天、月末规则或下一严格更晚 workday 推进；有效开放独立循环在 Active/All open 显示 Schedule Anchor。 |
+| 循环拒绝 | 操作重复/无效 start、无效 repeat、树内 repeat、无效或耗尽 workday。 | 不写入、不降级为普通完成；返回稳定 error code 与中文指引；关联 Task 高亮直到成功 `Reload reminders`。 |
+| Reload 范围 | 在外部编辑器中保存 reminders、workdays、settings，分别调用两个 Reload。 | 保存本身不刷新；`Reload reminders` 同时刷新 reminders/workdays；`Reload settings` 只应用设置。成功 reminder Reload 清除错误 banner 与高亮。 |
+| 写入/加载失败 | 模拟拒绝写入、丢失 reminders、无效 settings 或 state。 | 不显示虚假成功；写入失败后卡片重读实际磁盘；可恢复命令错误有稳定 code 与日志；设置/state 回退不使应用崩溃。 |
+| 窗口状态 | 移动、调整大小、退出、重启；再使用无效和完全离屏 state。 | 有效边界恢复；失效状态回退主显示器右下角和默认尺寸；最小尺寸得到尊重。 |
+
+## 3. 验证安全与跨边界能力
+
+在代码审查、集成测试或受控探针中证明以下结果；替代实现不需要沿用 Preload 或 IPC 名称。
+
+1. UI 只能请求加载、切换、Reload、编辑固定文件、菜单和退出等明确意图，不能调用任意
+   文件读写、任意 channel 或任意 shell command。
+2. Task 操作参数只允许受控行引用和预期状态；拥有文件权限的一侧再次验证引用。
+3. `Edit reminders` 只使用 `settings.editor.command` 和固定 reminders 路径。无效 editor
+   失败时不得回退到其他编辑器。
+4. UI 接收稳定 error code 与可选已验证引用，而非异常对象、stack 或文件系统细节；详细
+   诊断在受控日志中可见。
+5. 菜单、Tray 与卡片的同一命令走同一个 Application 用例，不能因入口不同产生不同持久化
+   规则。
+
+## 4. 在 Windows 上手工验证卡片与 Shell
+
+以下是平台行为；自动化测试通过不代表它们已验证。
+
+| 场景 | 操作与预期 |
+| --- | --- |
+| 开发与日常启动 | 分别启动诊断模式和日常入口。诊断模式保留 Terminal 日志；日常入口不保留 Terminal/PowerShell/Command Prompt 窗口。两者都只出现一张卡片。 |
+| 单实例 | 保持卡片运行后再次启动。不得出现第二张卡片或第二个 Tray；已有卡片进入可见区域。 |
+| 可见性与快捷键 | 最小化或使卡片隐藏后按配置的显示快捷键。卡片恢复、显示并获得焦点；已可见时不改变状态。普通应用可覆盖卡片。 |
+| `Win+D` 限制 | 按 `Win+D` 并记录实际可见性。当前产品接受 Windows 可能隐藏卡片；必须验证全局快捷键能够恢复它，而不是把“始终可见”作为通过条件。 |
+| Taskbar 与 `Alt+Tab` | 确认 Taskbar 没有 Desktop Reminder 按钮；记录 `Alt+Tab` 实际表现，目标是在 Windows 允许时不出现。 |
+| 卡片交互 | 拖动背景/标题/空白区域，从边缘与角落调整大小；尝试拖动 Checkbox、文字、按钮和菜单。前者可拖动/缩放，后者不拖动；文本可选择，长内容换行且无水平滚动。 |
+| Tray 与右键 | 若 Tray 可见，右键菜单与卡片原生菜单具有相同的 `View`、Reload 和 Exit 核心命令；单击 Tray 无动作且无 `Hide`/`Show`。卡片任何区域右键抑制浏览器菜单，右键 Checkbox 不切换。Tray 不可见时记录环境限制，不将其作为失败。 |
+| 退出 | 从卡片或 Tray 选择 `Exit`。卡片关闭、Tray 清理、进程终止，并保存窗口边界。 |
+
+## 5. 当前参考实现的命令
+
+以下命令只适用于本仓库的 Electron/Node.js 实现，不能作为替代实现的技术要求。先退出日常
+Desktop Reminder 实例，避免单实例锁干扰测试。
+
+```powershell
+npm test
+```
+
+该命令先执行 `node --test`，再执行项目配置的 `playwright test`。Playwright 使用项目
+Electron 和 `DESKTOP_REMINDER_DATA_DIR` 隔离 fixture，不下载 Chromium、Firefox 或 WebKit；
+失败时，忽略的 `test-results\` 保留 screenshot 与 trace。
+
+若只需运行现有 Electron 端到端套件：
+
+```powershell
+npx playwright test
+```
+
+若要观察日志并完成手工场景：
+
+```powershell
+npm start
+```
+
+若要验证日常无 Terminal 启动，再关闭应用后双击：
+
+```text
+Start Desktop Reminder.vbs
+```
+
+## 6. 保存完成证据
+
+完成一次功能或替代实现验证时，至少保留：
+
+- 所运行命令及实际 exit code、测试摘要和失败诊断（若有）；
+- 验证环境、当前本地日期、数据 fixture 与 `settings.json`/workday 变体；
+- 三视图、Completed 分组、普通/循环切换、Task tree、Reload 和错误恢复的观察结果；
+- 安全边界的审查或测试证据；
+- Windows Shell 手工结果，包括 `Win+D`、Tray 可见性、Taskbar/`Alt+Tab` 的已知环境差异；
+- 未通过或未执行的项目、原因及后续处理，而不是把它们报告为已通过。
+
+只有自动化测试、适用的 Windows 手工场景和上述证据均与变更范围相符时，才能声称验证完成。

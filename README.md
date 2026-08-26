@@ -144,10 +144,10 @@ npm test
 
 On Playwright failure, local screenshot and trace diagnostics are kept in ignored `test-results/`.
 
-Windows Shell integration still requires:
+Windows Shell integration 仍需按照以下 How-to 完成：
 
 ```text
-docs/acceptance-test.md
+docs/validation-guide.md
 ```
 
 ## Troubleshooting
@@ -168,10 +168,11 @@ The application intentionally does not show error message boxes. Recoverable use
 - `docs/desktop-reminder-reference.md`: user-facing product reference;
 - `docs/use-desktop-reminder.md`: user-facing operating guide;
 - `docs/archive/product-spec.md`: archived first-version product specification;
-- `docs/architecture.md`: modules, boundaries, data flow, IPC, and tests;
-- `docs/decisions.md`: important choices and revisit conditions;
-- `docs/acceptance-test.md`: manual Windows acceptance checklist;
+- `docs/implementation-architecture.md`：实现无关的架构契约与当前 Electron 参考实现；
+- `docs/design-rationale.md`：持久设计选择、后果与重新评估触发条件；
+- `docs/validation-guide.md`：可移植的验证场景与当前参考实现命令；
+- `docs/archive/architecture.md`、`docs/archive/decisions.md`、`docs/archive/acceptance-test.md`：归档历史文档，不是当前实现依据；
 - `docs/archive/iterations/`: historical implementation scopes;
 - `.scratch/<YYMMDD>-<NN>-<feature-slug>/spec.md`: active feature specification;
 - `.scratch/<YYMMDD>-<NN>-<feature-slug>/issues/`: optional ready-for-agent feature tickets;
-- `principles/software-design-principles.md`: reusable personal design principles, independent of this product.
+- `docs/principles/software-design-principles.md`: reusable personal design principles, independent of this product.

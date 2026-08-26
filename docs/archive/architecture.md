@@ -1,3 +1,5 @@
+# Archived: Desktop Reminder 架构设计
+
 # Desktop Reminder 架构设计
 
 ## 1. 架构目标
