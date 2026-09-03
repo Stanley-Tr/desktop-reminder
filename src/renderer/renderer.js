@@ -143,6 +143,8 @@ document.addEventListener('keydown', (event) => {
   }
 });
 
+window.addEventListener('blur', closeMenus);
+
 document.addEventListener('contextmenu', (event) => {
   event.preventDefault();
   reminderApi.app.openContextMenu()

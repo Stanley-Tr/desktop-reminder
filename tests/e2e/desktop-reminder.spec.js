@@ -154,6 +154,24 @@ test('refreshes Renderer after reminder and settings events', async () => {
   ))).toBe('#123456');
 });
 
+test('closes the Task Document list when the user clicks elsewhere on the card', async () => {
+  await window.getByRole('button', { name: 'Edit' }).click();
+  await expect(window.locator('#task-document-menu')).toBeVisible();
+
+  await window.locator('#content').click({ position: { x: 4, y: 4 } });
+
+  await expect(window.locator('#task-document-menu')).toBeHidden();
+});
+
+test('closes the Task Document list when Desktop Reminder loses focus', async () => {
+  await window.getByRole('button', { name: 'Edit' }).click();
+  await expect(window.locator('#task-document-menu')).toBeVisible();
+
+  await window.evaluate(() => window.dispatchEvent(new Event('blur')));
+
+  await expect(window.locator('#task-document-menu')).toBeHidden();
+});
+
 test('selects all open directly and exposes only low-frequency More commands', async () => {
   await selectView('All open');
 
