@@ -63,6 +63,7 @@ editButton.addEventListener('click', async () => {
 taskDocumentMenu.addEventListener('click', async (event) => {
   const button = event.target.closest('button[data-task-document-name]');
   if (!button) {
+    closeMenus();
     return;
   }
 

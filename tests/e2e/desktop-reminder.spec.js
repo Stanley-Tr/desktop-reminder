@@ -163,6 +163,16 @@ test('closes the Task Document list when the user clicks elsewhere on the card',
   await expect(window.locator('#task-document-menu')).toBeHidden();
 });
 
+test('closes the Task Document list when the user clicks its non-file area', async () => {
+  await window.getByRole('button', { name: 'Edit' }).click();
+  const taskDocumentMenu = window.locator('#task-document-menu');
+  await expect(taskDocumentMenu).toBeVisible();
+
+  await taskDocumentMenu.click({ position: { x: 1, y: 1 } });
+
+  await expect(taskDocumentMenu).toBeHidden();
+});
+
 test('closes the Task Document list when Desktop Reminder loses focus', async () => {
   await window.getByRole('button', { name: 'Edit' }).click();
   await expect(window.locator('#task-document-menu')).toBeVisible();
