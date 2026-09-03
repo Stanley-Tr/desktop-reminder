@@ -47,6 +47,7 @@ body {
   height: calc(100% - 52px);
   overflow-x: hidden;
   overflow-y: auto;
+  -webkit-app-region: no-drag;
 }
 
 .operation-error {
