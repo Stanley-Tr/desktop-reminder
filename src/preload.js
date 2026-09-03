@@ -17,7 +17,8 @@ contextBridge.exposeInMainWorld('desktopReminder', {
   },
   app: {
     openContextMenu: () => ipcRenderer.invoke('app:open-context-menu'),
-    openReminderEditor: () => ipcRenderer.invoke('app:open-reminder-editor'),
+    listTaskDocuments: () => ipcRenderer.invoke('app:list-task-documents'),
+    openReminderEditor: (taskDocumentName) => ipcRenderer.invoke('app:open-reminder-editor', taskDocumentName),
     exit: () => ipcRenderer.invoke('app:exit')
   },
   events: {

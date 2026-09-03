@@ -14,7 +14,10 @@
       </div>
       <div class="content" id="content" aria-live="polite"></div>
       <div class="view-controls">
-        <button class="card-control" id="edit-reminders" type="button">Edit</button>
+        <div class="card-menu-container">
+          <button class="card-control" id="edit-reminders" type="button" aria-haspopup="menu" aria-expanded="false">Edit</button>
+          <div class="card-menu" id="task-document-menu" role="menu" hidden></div>
+        </div>
         <div class="card-menu-container">
           <button class="card-control view-toggle" id="view-toggle" type="button" aria-haspopup="menu" aria-expanded="false">Active</button>
           <div class="card-menu" id="view-menu" role="menu" hidden></div>

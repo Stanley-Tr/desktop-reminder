@@ -163,6 +163,37 @@ test('main task closure reloads actual disk content after a write failure', asyn
   }
 });
 
+test('reminder service combines Task Documents in established views without source labels', async () => {
+  const service = new ReminderService(createTaskDocumentRepository([
+    { name: '工作.md', markdown: '- [ ] Inbox\n## Team\n- [ ] Plan' },
+    { name: '学习.md', markdown: '## Team\n- [x] Done [completion::2026-08-04]' }
+  ]), () => new Date(2026, 7, 4));
+
+  const active = await service.load('active');
+  const allOpen = await service.load('all-open');
+  const completed = await service.load('completed');
+
+  assert.deepEqual(active.ungroupedItems.map((item) => item.text), ['Inbox']);
+  assert.deepEqual(active.groups.map((group) => group.title), ['Team']);
+  assert.deepEqual(active.groups[0].items.map((item) => item.text), ['Plan']);
+  assert.equal(active.groups[0].items[0].reference.taskDocumentName, '工作.md');
+  assert.deepEqual(allOpen.groups[0].items.map((item) => item.text), ['Plan']);
+  assert.deepEqual(completed.groups[0].items.map((item) => item.text), ['Done']);
+});
+
+test('reminder service returns readable Task Documents with failed document names', async () => {
+  const service = new ReminderService(createTaskDocumentRepository(
+    [{ name: '工作.md', markdown: '- [ ] Visible' }],
+    ['损坏.md']
+  ));
+
+  const result = await service.load('active');
+
+  assert.deepEqual(result.ungroupedItems.map((item) => item.text), ['Visible']);
+  assert.equal(result.operationErrorCode, 'TASK_DOCUMENT_LOAD_FAILED');
+  assert.deepEqual(result.operationErrorDocumentNames, ['损坏.md']);
+});
+
 test('settings service returns defaults when its JSON store cannot load settings', async () => {
   const service = new SettingsService({
     read: async () => {
@@ -178,6 +209,14 @@ test('settings service returns defaults when its JSON store cannot load settings
     console.error = error;
   }
 });
+
+function createTaskDocumentRepository(documents, failedDocumentNames = []) {
+  return {
+    async readAll() {
+      return { documents, failedDocumentNames };
+    }
+  };
+}
 
 function createReminderRepository(content) {
   return {

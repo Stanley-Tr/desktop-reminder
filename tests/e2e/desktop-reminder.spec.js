@@ -251,6 +251,11 @@ async function writeFixtureData(directory) {
     '    - [ ] Second child',
     ''
   ].join('\n'), 'utf8');
+  await fs.mkdir(path.join(directory, 'tasks'));
+  await fs.link(
+    path.join(directory, 'reminders.md'),
+    path.join(directory, 'tasks', 'reminders.md')
+  );
 
   await fs.writeFile(path.join(directory, 'settings.json'), `${JSON.stringify({
     window: {

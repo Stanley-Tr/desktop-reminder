@@ -1,21 +1,30 @@
 const fs = require('node:fs/promises');
 const { spawn } = require('node:child_process');
+const path = require('node:path');
 
 class ExternalEditor {
-  constructor({ command, reminderPath }) {
+  constructor({ command, taskDocumentsPath }) {
     this.command = command;
-    this.reminderPath = reminderPath;
+    this.taskDocumentsPath = taskDocumentsPath;
   }
 
   setCommand(command) {
     this.command = command;
   }
 
-  async open() {
+  async open(taskDocumentName) {
+    if (typeof taskDocumentName !== 'string'
+      || path.basename(taskDocumentName) !== taskDocumentName
+      || path.extname(taskDocumentName).toLowerCase() !== '.md') {
+      throw new TypeError('Task Document name must be a direct Markdown file name.');
+    }
+
     await fs.access(this.command);
+    const taskDocumentPath = path.join(this.taskDocumentsPath, taskDocumentName);
+    await fs.access(taskDocumentPath);
 
     await new Promise((resolve, reject) => {
-      const child = spawn(this.command, [this.reminderPath], {
+      const child = spawn(this.command, [taskDocumentPath], {
         detached: true,
         stdio: 'ignore',
         windowsHide: true

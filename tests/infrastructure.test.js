@@ -4,6 +4,7 @@ const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
 const { FileReminderRepository } = require('../src/infrastructure/file-reminder-repository');
+const { TaskDocumentRepository } = require('../src/infrastructure/task-document-repository');
 const { ChinaWorkdayScheduleRepository } = require('../src/infrastructure/china-workday-schedule-repository');
 const { JsonStore } = require('../src/infrastructure/json-store');
 
@@ -27,6 +28,21 @@ test('file reminder repository reads and writes UTF-8 Markdown', async () => {
         ['2026-08-17']
       );
     });
+  });
+});
+
+test('task document repository reads only direct Markdown files and isolates file failures', async () => {
+  await withTemporaryDirectory(async (directory) => {
+    await fs.writeFile(path.join(directory, '工作.md'), '- [ ] First', 'utf8');
+    await fs.writeFile(path.join(directory, 'notes.txt'), '- [ ] Ignored', 'utf8');
+    await fs.mkdir(path.join(directory, 'nested'));
+    await fs.writeFile(path.join(directory, 'nested', 'hidden.md'), '- [ ] Hidden', 'utf8');
+
+    const repository = new TaskDocumentRepository(directory);
+    const result = await repository.readAll();
+
+    assert.deepEqual(result.documents, [{ name: '工作.md', markdown: '- [ ] First' }]);
+    assert.deepEqual(result.failedDocumentNames, []);
   });
 });
 

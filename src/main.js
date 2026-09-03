@@ -4,7 +4,7 @@ const { ReminderService } = require('./application/reminder-service');
 const { SettingsService } = require('./application/settings-service');
 const { ExternalEditor } = require('./infrastructure/external-editor');
 const { ChinaWorkdayScheduleRepository } = require('./infrastructure/china-workday-schedule-repository');
-const { FileReminderRepository } = require('./infrastructure/file-reminder-repository');
+const { TaskDocumentRepository } = require('./infrastructure/task-document-repository');
 const { JsonStore } = require('./infrastructure/json-store');
 const { TrayManager } = require('./infrastructure/tray-manager');
 const { WindowManager } = require('./infrastructure/window-manager');
@@ -41,9 +41,9 @@ if (!hasSingleInstanceLock) {
     app.setAppUserModelId('com.desktopreminder.app');
 
     const dataDirectory = resolveDataDirectory();
-    const reminderPath = path.join(dataDirectory, 'reminders.md');
+    const taskDocumentsPath = path.join(dataDirectory, 'tasks');
     reminderService = new ReminderService(
-      new FileReminderRepository(reminderPath),
+      new TaskDocumentRepository(taskDocumentsPath),
       undefined,
       new ChinaWorkdayScheduleRepository(path.join(dataDirectory, 'china-workdays.json'))
     );
@@ -54,12 +54,13 @@ if (!hasSingleInstanceLock) {
     const settings = await settingsService.load();
     externalEditor = new ExternalEditor({
       command: settings.editor.command,
-      reminderPath
+      taskDocumentsPath
     });
 
     trayManager = new TrayManager({
       iconPath: path.join(__dirname, '..', 'assets', 'tray-icon.png'),
-      onEditReminders: openReminderEditor,
+      onEditTaskDocument: openReminderEditor,
+      taskDocumentNames: await getTaskDocumentNames(),
       onChangeView: changeView,
       onReloadReminders: reloadReminders,
       onReloadSettings: reloadSettings,
@@ -126,13 +127,16 @@ if (!hasSingleInstanceLock) {
     ipcMain.handle('app:open-context-menu', () => {
       trayManager.showWindowContextMenu(windowManager.window);
     });
-    ipcMain.handle('app:open-reminder-editor', openReminderEditor);
+    ipcMain.handle('app:list-task-documents', () => reminderService.listTaskDocuments());
+    ipcMain.handle('app:open-reminder-editor', (_event, taskDocumentName) => (
+      openReminderEditor(validateTaskDocumentName(taskDocumentName))
+    ));
     ipcMain.handle('app:exit', exitApplication);
   }
 
-  async function openReminderEditor() {
+  async function openReminderEditor(taskDocumentName) {
     try {
-      await externalEditor.open();
+      await externalEditor.open(taskDocumentName);
     } catch (error) {
       console.error('Unable to open the configured reminder editor.', error);
       sendOperationError({ code: 'REMINDER_EDITOR_OPEN_FAILED' });
@@ -147,13 +151,26 @@ if (!hasSingleInstanceLock) {
 
   async function reloadReminders(completedGrouping = 'type') {
     const reminderView = await reminderService.reload(currentView, completedGrouping);
+    trayManager.setTaskDocumentNames(await getTaskDocumentNames());
     if (reminderView.operationErrorCode) {
-      sendOperationError({ code: reminderView.operationErrorCode });
+      sendOperationError({
+        code: reminderView.operationErrorCode,
+        documentNames: reminderView.operationErrorDocumentNames
+      });
       return reminderView;
     }
 
     windowManager.window?.webContents.send('reminders:changed');
     return reminderView;
+  }
+
+  async function getTaskDocumentNames() {
+    try {
+      return await reminderService.listTaskDocuments();
+    } catch (error) {
+      console.error('Unable to list Task Documents.', error);
+      return [];
+    }
   }
 
   async function reloadSettings() {
@@ -237,8 +254,21 @@ function validateCompletedGrouping(grouping) {
   throw new TypeError('Completed reminder grouping must be date or type.');
 }
 
+function validateTaskDocumentName(name) {
+  if (typeof name !== 'string'
+    || path.extname(name).toLowerCase() !== '.md'
+    || path.basename(name) !== name) {
+    throw new TypeError('Invalid Task Document name.');
+  }
+
+  return name;
+}
+
 function validateReminderReference(reference) {
   if (!reference
+    || typeof reference.taskDocumentName !== 'string'
+    || path.extname(reference.taskDocumentName).toLowerCase() !== '.md'
+    || path.basename(reference.taskDocumentName) !== reference.taskDocumentName
     || !Number.isInteger(reference.lineNumber)
     || reference.lineNumber < 1
     || typeof reference.expectedCompleted !== 'boolean') {
@@ -246,6 +276,7 @@ function validateReminderReference(reference) {
   }
 
   return {
+    taskDocumentName: reference.taskDocumentName,
     lineNumber: reference.lineNumber,
     expectedCompleted: reference.expectedCompleted
   };

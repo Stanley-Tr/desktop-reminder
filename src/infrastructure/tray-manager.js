@@ -3,14 +3,16 @@ const { Menu, Tray } = require('electron');
 class TrayManager {
   constructor({
     iconPath,
-    onEditReminders,
+    onEditTaskDocument,
+    taskDocumentNames,
     onChangeView,
     onReloadReminders,
     onReloadSettings,
     onExit
   }) {
     this.iconPath = iconPath;
-    this.onEditReminders = onEditReminders;
+    this.onEditTaskDocument = onEditTaskDocument;
+    this.taskDocumentNames = taskDocumentNames;
     this.onChangeView = onChangeView;
     this.onReloadReminders = onReloadReminders;
     this.onReloadSettings = onReloadSettings;
@@ -34,6 +36,11 @@ class TrayManager {
     this.tray = null;
   }
 
+  setTaskDocumentNames(taskDocumentNames) {
+    this.taskDocumentNames = taskDocumentNames;
+    this.tray?.setContextMenu(this.createMenu());
+  }
+
   setView(view) {
     this.view = view;
     this.tray?.setContextMenu(this.createMenu());
@@ -43,7 +50,10 @@ class TrayManager {
     return Menu.buildFromTemplate([
       {
         label: 'Edit reminders',
-        click: this.onEditReminders
+        submenu: this.taskDocumentNames.map((name) => ({
+          label: name,
+          click: () => this.onEditTaskDocument(name)
+        }))
       },
       {
         label: 'View',

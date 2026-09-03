@@ -5,6 +5,7 @@
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
+    "prototype": "cmd /c start \"\" \"src\\renderer\\task-documents.prototype.html\"",
     "test": "node --test && playwright test"
   },
   "keywords": [],

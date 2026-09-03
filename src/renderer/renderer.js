@@ -1,6 +1,7 @@
 const reminderApi = window.desktopReminder;
 const content = document.querySelector('#content');
 const editButton = document.querySelector('#edit-reminders');
+const taskDocumentMenu = document.querySelector('#task-document-menu');
 const viewToggle = document.querySelector('#view-toggle');
 const viewMenu = document.querySelector('#view-menu');
 const completedGroupingContainer = document.querySelector('#completed-grouping-container');
@@ -40,14 +41,36 @@ reminderApi.events.onOperationError(showOperationError);
 dismissOperationErrorButton.addEventListener('click', clearOperationError);
 
 editButton.addEventListener('click', async () => {
-  editButton.disabled = true;
+  const willOpen = taskDocumentMenu.hidden;
+  closeMenus();
+  if (!willOpen) {
+    return;
+  }
 
+  editButton.disabled = true;
   try {
-    await reminderApi.app.openReminderEditor();
+    const taskDocumentNames = await reminderApi.app.listTaskDocuments();
+    taskDocumentMenu.replaceChildren(...taskDocumentNames.map((name) => createTaskDocumentMenuItem(name)));
+    taskDocumentMenu.hidden = false;
+    editButton.setAttribute('aria-expanded', 'true');
   } catch (error) {
-    console.error('Unable to open the reminder editor.', error);
+    console.error('Unable to list Task Documents.', error);
   } finally {
     editButton.disabled = false;
+  }
+});
+
+taskDocumentMenu.addEventListener('click', async (event) => {
+  const button = event.target.closest('button[data-task-document-name]');
+  if (!button) {
+    return;
+  }
+
+  closeMenus();
+  try {
+    await reminderApi.app.openReminderEditor(button.dataset.taskDocumentName);
+  } catch (error) {
+    console.error('Unable to open the Task Document editor.', error);
   }
 });
 
@@ -210,10 +233,21 @@ function toggleMenu(menu, button) {
   button.setAttribute('aria-expanded', String(willOpen));
 }
 
+function createTaskDocumentMenuItem(name) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.role = 'menuitem';
+  button.dataset.taskDocumentName = name;
+  button.textContent = name;
+  return button;
+}
+
 function closeMenus() {
+  taskDocumentMenu.hidden = true;
   viewMenu.hidden = true;
   completedGroupingMenu.hidden = true;
   moreMenu.hidden = true;
+  editButton.setAttribute('aria-expanded', 'false');
   viewToggle.setAttribute('aria-expanded', 'false');
   completedGroupingToggle.setAttribute('aria-expanded', 'false');
   moreButton.setAttribute('aria-expanded', 'false');
@@ -345,7 +379,12 @@ function showOperationError(operationErrorPayload) {
     ? operationErrorPayload.reference
     : null;
   const message = window.operationErrorMessages[code] || '操作失败，请检查 Terminal 日志。';
-  operationErrorMessage.textContent = `[${code}] ${message}`;
+  const documentNames = Array.isArray(operationErrorPayload?.documentNames)
+    ? operationErrorPayload.documentNames.filter((name) => typeof name === 'string')
+    : [];
+  operationErrorMessage.textContent = documentNames.length > 0
+    ? `[${code}] ${message} ${documentNames.join('、')}`
+    : `[${code}] ${message}`;
   operationError.hidden = false;
   loadReminders();
 }
@@ -360,6 +399,7 @@ function clearOperationError(clearTarget = false) {
 
 function isOperationErrorTarget(reference) {
   return operationErrorReference !== null
+    && reference.taskDocumentName === operationErrorReference.taskDocumentName
     && reference.lineNumber === operationErrorReference.lineNumber
     && reference.expectedCompleted === operationErrorReference.expectedCompleted;
 }
@@ -374,7 +414,8 @@ function renderMutationResult(requestVersion, reminderView) {
 }
 
 function isReminderReference(reference) {
-  return Number.isInteger(reference?.lineNumber)
+  return typeof reference?.taskDocumentName === 'string'
+    && Number.isInteger(reference.lineNumber)
     && reference.lineNumber > 0
     && typeof reference.expectedCompleted === 'boolean';
 }

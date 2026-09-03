@@ -2,6 +2,10 @@
 
 Desktop Reminder renders user-maintained Markdown checklist items as desktop tasks.
 
+**Task Document**:
+A user-maintained `.md` file directly inside the data directory's `tasks/` folder. Desktop Reminder reads all Task Documents as one combined Task source, without visually identifying their originating document.
+_Avoid_: Task file, reminder file
+
 ## Task lifecycle
 
 **Close a Task**:
