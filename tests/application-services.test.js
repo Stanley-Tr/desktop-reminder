@@ -181,6 +181,28 @@ test('reminder service combines Task Documents in established views without sour
   assert.deepEqual(completed.groups[0].items.map((item) => item.text), ['Done']);
 });
 
+test('reminder service globally orders Completion-Date Groups after combining Task Documents', async () => {
+  const service = new ReminderService(createTaskDocumentRepository([
+    { name: 'Earlier.md', markdown: '- [x] Earlier [completion::2026-08-24]' },
+    { name: 'Later.md', markdown: [
+      '- [x] Later [completion::2026-09-03]',
+      '- [x] No date',
+      ''
+    ].join('\n') }
+  ]));
+
+  const completed = await service.load('completed', 'date');
+
+  assert.deepEqual(completed.groups.map((group) => group.title), [
+    '2026-09-03',
+    '2026-08-24',
+    'No recorded date'
+  ]);
+  assert.deepEqual(completed.groups[0].items.map((item) => item.text), ['Later']);
+  assert.deepEqual(completed.groups[1].items.map((item) => item.text), ['Earlier']);
+  assert.deepEqual(completed.groups[2].items.map((item) => item.text), ['No date']);
+});
+
 test('reminder service returns readable Task Documents with failed document names', async () => {
   const service = new ReminderService(createTaskDocumentRepository(
     [{ name: '工作.md', markdown: '- [ ] Visible' }],

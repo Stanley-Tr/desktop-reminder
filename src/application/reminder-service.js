@@ -37,6 +37,9 @@ class ReminderService {
           name
         )
       )));
+      if (view === 'completed' && completedGrouping === 'date') {
+        sortCompletionDateGroups(reminderView.groups);
+      }
       return taskDocuments.failedDocumentNames.length > 0
         ? attachOperationError(reminderView, 'TASK_DOCUMENT_LOAD_FAILED', undefined, taskDocuments.failedDocumentNames)
         : reminderView;
@@ -212,6 +215,18 @@ function combineReminderViews(reminderViews) {
   }
 
   return { groups, ungroupedItems };
+}
+
+function sortCompletionDateGroups(groups) {
+  groups.sort((left, right) => {
+    if (left.title === 'No recorded date') {
+      return 1;
+    }
+    if (right.title === 'No recorded date') {
+      return -1;
+    }
+    return right.title.localeCompare(left.title);
+  });
 }
 
 function qualifyReminderView(reminderView, taskDocumentName) {
