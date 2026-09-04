@@ -59,6 +59,24 @@ test('renders only active items and hides inline metadata', async () => {
   await expect(window.getByText('[completion::old]', { exact: true })).toHaveCount(0);
 });
 
+test('exposes each Task Document file name in a native tooltip across views', async () => {
+  await expect(window.locator('.reminder-item').filter({ hasText: 'Active item' })).toHaveAttribute(
+    'title',
+    'reminders.md'
+  );
+  await selectView('All open');
+  await expect(window.locator('.reminder-item').filter({ hasText: 'Future item' })).toHaveAttribute(
+    'title',
+    'reminders.md'
+  );
+
+  await selectView('Completed');
+  await expect(window.locator('.reminder-item').filter({ hasText: 'Completed item' })).toHaveAttribute(
+    'title',
+    'reminders.md'
+  );
+});
+
 test('toggles an independent item and persists its completed state', async () => {
   const activeCheckbox = window.getByLabel('Toggle Active item');
   await activeCheckbox.check();
@@ -168,7 +186,7 @@ test('closes the Task Document list when the user clicks its non-file area', asy
   const taskDocumentMenu = window.locator('#task-document-menu');
   await expect(taskDocumentMenu).toBeVisible();
 
-  await taskDocumentMenu.click({ position: { x: 1, y: 1 } });
+  await taskDocumentMenu.click({ position: { x: 2, y: 8 } });
 
   await expect(taskDocumentMenu).toBeHidden();
 });

@@ -259,6 +259,7 @@ function closeMenus() {
 function createReminderItem(item) {
   const label = document.createElement('label');
   label.className = `reminder-item${item.taskType ? ` ${item.taskType}` : ''}`;
+  label.title = item.reference.taskDocumentName;
   if (isOperationErrorTarget(item.reference)) {
     label.classList.add('operation-error-target');
   }
