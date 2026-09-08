@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "abap-fs": {
+      "disabled": true
+    },
+    "fiori-mcp": {
+      "disabled": true
+    }
+  }
+}

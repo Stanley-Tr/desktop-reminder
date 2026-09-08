@@ -15,6 +15,18 @@
   --checkbox-size: 18px;
   --checkbox-accent-color: #4a79b8;
   --checkbox-hover-color: #315f9e;
+  --chrome-ink: #1e2938;
+  --chrome-muted: #526274;
+  --chrome-line: rgba(58, 75, 96, 0.2);
+  --chrome-surface: #f8fafc;
+  --chrome-surface-hover: #ffffff;
+  --command-height: 30px;
+  --command-radius: 6px;
+  --command-border: rgba(58, 75, 96, 0.24);
+  --command-hover-border: rgba(0, 103, 192, 0.5);
+  --command-active-surface: #e8f2fc;
+  --chrome-shadow: rgba(0, 0, 0, 0.17);
+  --focus-ring: rgba(0, 103, 192, 0.54);
   color: var(--item-color);
   font-family: var(--font-family);
 }
@@ -26,6 +38,12 @@ body {
   margin: 0;
   overflow: hidden;
   background: transparent;
+  color-scheme: light;
+}
+
+::selection {
+  background: rgba(0, 103, 192, 0.22);
+  color: #172536;
 }
 
 .card {
@@ -34,10 +52,11 @@ body {
   width: 100%;
   height: 100%;
   padding: var(--outer-padding);
-  border: 1px solid rgba(255, 255, 255, 0.58);
-  border-radius: var(--corner-radius);
-  background: color-mix(in srgb, var(--background-color) calc(var(--background-opacity) * 100%), transparent);
-  box-shadow: 0 18px 45px rgba(44, 67, 99, 0.18), 0 2px 8px rgba(44, 67, 99, 0.1), inset 0 1px rgba(255, 255, 255, 0.68);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  border-radius: min(var(--corner-radius), 18px);
+  background: color-mix(in srgb, var(--background-color) 72%, #ffffff);
+  box-shadow: 0 12px 20px var(--chrome-shadow), 0 2px 5px rgba(0, 0, 0, 0.08), inset 0 1px rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(30px) saturate(0.58) contrast(0.86) brightness(1.05);
   -webkit-app-region: drag;
 }
 
@@ -47,6 +66,22 @@ body {
   height: calc(100% - 52px);
   overflow-x: hidden;
   overflow-y: auto;
+  padding-right: 5px;
+  scrollbar-color: rgba(74, 91, 113, 0.38) transparent;
+  scrollbar-width: thin;
+}
+
+.content::-webkit-scrollbar,
+.card-menu::-webkit-scrollbar {
+  width: 8px;
+}
+
+.content::-webkit-scrollbar-thumb,
+.card-menu::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: rgba(74, 91, 113, 0.48);
+  background-clip: padding-box;
 }
 
 .operation-error {
@@ -59,10 +94,11 @@ body {
   align-items: flex-start;
   gap: 8px;
   padding: 9px 10px;
-  border: 1px solid rgba(150, 70, 50, 0.35);
-  border-radius: 12px;
-  background: rgba(255, 241, 235, 0.98);
-  color: #7b3424;
+  border: 1px solid rgba(157, 61, 42, 0.34);
+  border-radius: 9px;
+  background: rgba(255, 246, 243, 0.98);
+  box-shadow: 0 7px 16px rgba(115, 51, 38, 0.1);
+  color: #803625;
   font-size: 13px;
   line-height: 1.35;
   -webkit-app-region: no-drag;
@@ -76,16 +112,37 @@ body {
   flex: 1;
 }
 
-.operation-error button {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
+.operation-error button,
+.card-control {
+  min-height: var(--command-height);
+  box-sizing: border-box;
+  border: 1px solid var(--command-border);
+  border-radius: var(--command-radius);
+  background: var(--chrome-surface);
+  box-shadow: 0 1px 2px rgba(31, 45, 62, 0.11), inset 0 1px rgba(255, 255, 255, 0.92);
+  color: var(--chrome-ink);
   cursor: pointer;
-  font: inherit;
-  font-size: 18px;
+  font-family: var(--font-family);
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: 0;
   line-height: 1;
+  transition: background-color 160ms ease-out, border-color 160ms ease-out, box-shadow 160ms ease-out, transform 160ms ease-out;
   -webkit-app-region: no-drag;
+}
+
+.operation-error button {
+  width: var(--command-height);
+  padding: 0;
+  color: #803625;
+  font-size: 18px;
+}
+
+.operation-error button:focus-visible,
+.card-control:focus-visible,
+.reminder-item input:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
 .view-controls {
@@ -100,30 +157,24 @@ body {
 }
 
 .card-control {
-  min-height: 34px;
-  padding: 7px 14px;
-  border: 1px solid rgba(58, 82, 118, 0.14);
-  border-radius: 999px;
-  background: rgba(244, 248, 253, 0.72);
-  box-shadow: 0 5px 14px rgba(44, 67, 99, 0.12), inset 0 1px rgba(255, 255, 255, 0.78);
-  color: #29405f;
-  cursor: pointer;
-  font-family: var(--font-family);
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0.01em;
-  line-height: 1;
-  transition: background-color 160ms ease, border-color 160ms ease, transform 160ms ease;
-  -webkit-app-region: no-drag;
+  padding: 6px 12px;
 }
 
+.operation-error button:hover,
 .card-control:hover {
-  border-color: rgba(74, 121, 184, 0.42);
-  background: rgba(250, 252, 255, 0.9);
+  border-color: var(--command-hover-border);
+  background: var(--chrome-surface-hover);
+  box-shadow: 0 3px 7px rgba(31, 45, 62, 0.13), inset 0 1px rgba(255, 255, 255, 0.95);
 }
 
+.operation-error button:hover {
+  border-color: rgba(180, 52, 34, 0.48);
+  background: #fff0ed;
+}
+
+.operation-error button:active,
 .card-control:active {
-  transform: scale(0.96);
+  transform: scale(0.97) translateY(1px);
 }
 
 .card-control:disabled {
@@ -132,8 +183,16 @@ body {
 }
 
 .view-toggle {
-  color: var(--checkbox-accent-color);
-  font-weight: 650;
+  color: var(--chrome-ink);
+}
+
+.view-toggle[aria-expanded="true"],
+.more-button[aria-expanded="true"],
+#edit-reminders[aria-expanded="true"] {
+  border-color: rgba(0, 103, 192, 0.62);
+  background: var(--command-active-surface);
+  color: #005a9e;
+  box-shadow: 0 3px 8px rgba(31, 45, 62, 0.14), inset 0 1px rgba(255, 255, 255, 0.96);
 }
 
 .more-container {
@@ -149,8 +208,12 @@ body {
 }
 
 .more-button {
-  min-width: 34px;
-  padding: 7px;
+  width: var(--command-height);
+  min-width: var(--command-height);
+  padding: 0;
+  color: var(--chrome-muted);
+  font-weight: 750;
+  letter-spacing: 0.04em;
 }
 
 .card-menu-container {
@@ -166,10 +229,11 @@ body {
   box-sizing: border-box;
   overflow-y: auto;
   padding: 5px;
-  border: 1px solid rgba(58, 82, 118, 0.2);
-  border-radius: 12px;
+  border: 1px solid rgba(93, 110, 132, 0.26);
+  border-radius: 9px;
   background: rgba(250, 252, 255, 0.98);
-  box-shadow: 0 10px 24px rgba(44, 67, 99, 0.18);
+  box-shadow: 0 9px 18px rgba(31, 45, 62, 0.16), inset 0 1px rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(20px) saturate(0.7);
   -webkit-app-region: no-drag;
 }
 
@@ -178,9 +242,9 @@ body {
   width: 100%;
   padding: 8px 10px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 5px;
   background: transparent;
-  color: #29405f;
+  color: var(--chrome-ink);
   cursor: pointer;
   font: inherit;
   font-size: 13px;
@@ -190,13 +254,13 @@ body {
 
 .card-menu button:hover,
 .card-menu button:focus-visible {
-  background: rgba(74, 121, 184, 0.12);
-  outline: none;
+  background: #e8f2fc;
 }
 
 .card-menu button[aria-current="true"] {
-  background: var(--checkbox-accent-color);
+  background: #0067c0;
   color: white;
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.2);
 }
 
 @media (max-width: 330px) {
@@ -218,11 +282,11 @@ body {
 .menu-separator {
   height: 1px;
   margin: 5px;
-  background: rgba(58, 82, 118, 0.18);
+  background: rgba(58, 75, 96, 0.14);
 }
 
 section {
-  margin: 0 0 var(--group-spacing);
+  margin: 0 0 calc(var(--group-spacing) + 6px);
 }
 
 section:last-child {
@@ -230,20 +294,32 @@ section:last-child {
 }
 
 h2 {
-  margin: 0 0 var(--item-spacing);
-  color: var(--group-color);
-  font-size: var(--group-font-size);
-  font-weight: var(--group-font-weight);
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0 0 calc(var(--item-spacing) + 2px);
+  color: #162f4d;
+  font-size: calc(var(--group-font-size) + 2px);
+  font-weight: 750;
+  letter-spacing: -0.018em;
+  line-height: 1.2;
+}
+
+section:not(.empty-state) h2::after {
+  height: 1px;
+  flex: 1;
+  content: "";
+  background: linear-gradient(90deg, rgba(0, 103, 192, 0.28), transparent);
 }
 
 .reminder-item {
   display: flex;
   align-items: flex-start;
-  gap: var(--checkbox-text-spacing);
-  margin: 0 0 var(--item-spacing);
-  color: var(--item-color);
+  gap: calc(var(--checkbox-text-spacing) + 1px);
+  margin: 0 0 calc(var(--item-spacing) + 1px);
+  color: #34465b;
   font-size: var(--item-font-size);
-  line-height: 1.4;
+  line-height: 1.48;
   overflow-wrap: anywhere;
   -webkit-app-region: no-drag;
 }
@@ -252,13 +328,28 @@ h2 {
   width: var(--checkbox-size);
   height: var(--checkbox-size);
   flex: 0 0 auto;
-  margin: 0.15em 0 0;
-  accent-color: var(--checkbox-accent-color);
+  margin: 0.16em 0 0;
+  appearance: none;
+  border: 1.5px solid #718096;
+  border-radius: 5px;
+  background: #ffffff;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 11px 11px;
   cursor: pointer;
+  box-shadow: 0 1px 2px rgba(31, 45, 62, 0.11);
+  transition: border-color 140ms ease-out, background-color 140ms ease-out, box-shadow 140ms ease-out;
+}
+
+.reminder-item input:checked {
+  border-color: #0067c0;
+  background-color: #0067c0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3 8 3 3 7-7' fill='none' stroke='white' stroke-linecap='round' stroke-linejoin='round' stroke-width='2.3'/%3E%3C/svg%3E");
+  box-shadow: 0 1px 3px rgba(0, 103, 192, 0.3);
 }
 
 .reminder-item input:hover {
-  outline: 1px solid var(--checkbox-hover-color);
+  border-color: #0067c0;
 }
 
 .reminder-item > .reminder-item-text {
@@ -267,7 +358,19 @@ h2 {
 }
 
 .reminder-schedule-anchor {
-  color: color-mix(in srgb, var(--item-color) 62%, white);
+  display: inline-block;
+  margin-left: 5px;
+  padding: 2px 6px;
+  border: 1px solid #c8d9eb;
+  border-radius: 4px;
+  background: #eef5fc;
+  color: #005a9e;
+  font-size: 0.8em;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  line-height: 1.3;
+  vertical-align: 0.06em;
   white-space: nowrap;
 }
 
@@ -277,11 +380,42 @@ h2 {
 }
 
 .reminder-item.main-task {
-  font-weight: 650;
+  position: relative;
+  padding-left: calc(var(--checkbox-size) + var(--checkbox-text-spacing) + 1px);
+  color: #34465b;
+  font-size: var(--item-font-size);
+  font-weight: 400;
+  letter-spacing: normal;
+}
+
+.reminder-item.main-task::before {
+  position: absolute;
+  top: 0.52em;
+  left: 6px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #0067c0;
+  box-shadow: 0 0 0 4px #dceeff;
+  content: "";
+}
+
+.reminder-item.main-task::after {
+  position: absolute;
+  top: calc(0.52em + 3px);
+  left: 18px;
+  width: 7px;
+  height: 1px;
+  background: rgba(0, 103, 192, 0.56);
+  content: "";
 }
 
 .reminder-item.sub-task {
   margin-left: calc(var(--checkbox-size) + var(--checkbox-text-spacing));
+  padding-left: 11px;
+  border-left: 1px solid rgba(0, 103, 192, 0.24);
+  color: #4b5e74;
+  font-size: calc(var(--item-font-size) - 0.5px);
 }
 
 .empty-state {
@@ -294,4 +428,6 @@ h2 {
 
 .empty-state p {
   margin: 0;
+  color: #52657a;
+  line-height: 1.45;
 }

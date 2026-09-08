@@ -1,0 +1,442 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PROTOTYPE — Task Group Model</title>
+  <style>
+    :root { color: #1d2939; background: #f4f7fb; font-family: "Segoe UI", "Microsoft YaHei", sans-serif; }
+    * { box-sizing: border-box; }
+    body { max-width: 1180px; margin: 0 auto; padding: 32px 20px 56px; }
+    h1 { margin: 0; font-size: 28px; }
+    h2 { margin: 0 0 12px; font-size: 18px; }
+    h3 { margin: 16px 0 7px; color: #344054; font-size: 15px; }
+    p { line-height: 1.6; }
+    button, input { font: inherit; }
+    button { border: 1px solid #c7d2e1; border-radius: 7px; background: #fff; color: #1d2939; cursor: pointer; padding: 8px 11px; }
+    button:hover { border-color: #3c78b4; background: #f0f7ff; }
+    button:focus-visible, input:focus-visible { outline: 3px solid #8ec5ff; outline-offset: 2px; }
+    .note { margin: 0 0 22px; color: #52606f; }
+    .prototype { color: #9b1c1c; font-weight: 700; }
+    .layout { display: grid; grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr); gap: 20px; }
+    .panel { border: 1px solid #d8e0ea; border-radius: 12px; background: #fff; box-shadow: 0 5px 18px rgb(15 23 42 / 7%); padding: 20px; }
+    .view-tabs, .free-buttons, .scenario-tabs, .steps { display: flex; flex-wrap: wrap; gap: 8px; }
+    .view-tabs { margin-bottom: 18px; }
+    .view-tab.selected, .scenario-tab.selected { border-color: #2365a6; background: #2365a6; color: #fff; }
+    .view-empty { padding: 24px 0; color: #667085; text-align: center; }
+    .source-group { margin-bottom: 18px; }
+    .tree { margin: 8px 0 16px; padding: 10px 12px; border-left: 3px solid #7aa8d7; background: #f8fbff; }
+    .main-context { margin: 0 0 8px; color: #344054; font-weight: 700; }
+    .task { display: flex; gap: 9px; align-items: flex-start; margin: 8px 0; line-height: 1.4; }
+    .task.child { margin-left: 20px; }
+    .task.done span { color: #667085; text-decoration: line-through; }
+    .badge { display: inline-block; margin-left: 6px; border-radius: 999px; background: #e8f0fa; color: #365a7d; font-size: 12px; padding: 1px 7px; white-space: nowrap; }
+    .date-group { margin: 20px 0; }
+    .date-group > h3 { border-bottom: 1px solid #e6ebf1; padding-bottom: 7px; }
+    .state-list { margin: 0; padding: 0; list-style: none; }
+    .state-list li { margin: 10px 0; border-bottom: 1px solid #edf1f5; padding-bottom: 9px; }
+    .state-list strong { display: block; }
+    .state-list small { color: #667085; }
+    .rule { margin: 0 0 8px; padding: 10px; border-left: 3px solid #3c78b4; background: #f4f8fd; line-height: 1.5; }
+    .scenario-copy { min-height: 50px; margin: 14px 0; color: #475467; line-height: 1.5; }
+    .step { display: none; }
+    .step.current { display: inline-block; }
+    .changed { min-height: 24px; color: #0b6b3a; font-weight: 600; }
+    @media (max-width: 800px) { .layout { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <h1><span class="prototype">PROTOTYPE</span> — Task 四组模型</h1>
+  <p class="note">验证问题：四组模型是否在紧凑桌面卡片中清楚展示必要日期。Upcoming 显示 start；Active 仅循环 Task 显示 Schedule Anchor；Completed 仅显示日期分组标题。</p>
+
+  <div class="layout">
+    <main class="panel">
+      <h2>当前视图</h2>
+      <div class="view-tabs" id="view-tabs"></div>
+      <div id="view-content"></div>
+    </main>
+
+    <aside class="panel">
+      <h2>完整状态</h2>
+      <p class="rule" id="today-state"></p>
+      <ul class="state-list" id="state-list"></ul>
+    </aside>
+  </div>
+
+  <section class="panel" style="margin-top: 20px">
+    <h2>自由操作</h2>
+    <p>勾选任意可操作 Task，观察它进入 Completed。改 Today，观察 Active 与 Upcoming 重新分类。Main Task 没有 checkbox；日期仅在需要时显示。</p>
+    <div class="free-buttons">
+      <button type="button" data-action="reset">重置示例</button>
+      <button type="button" data-action="today-0908">Today = 2026-09-08</button>
+      <button type="button" data-action="today-0916">Today = 2026-09-16</button>
+      <button type="button" data-action="today-0920">Today = 2026-09-20</button>
+    </div>
+    <p class="changed" id="last-change"></p>
+  </section>
+
+  <section class="panel" style="margin-top: 20px">
+    <h2>引导验证</h2>
+    <div class="scenario-tabs" id="scenario-tabs"></div>
+    <p class="scenario-copy" id="scenario-copy"></p>
+    <div class="steps" id="scenario-steps"></div>
+  </section>
+
+  <script>
+    // Pure model. DOM code below only renders and dispatches model actions.
+    const TaskGroups = (() => {
+      const GROUPS = [
+        { id: 'completed', label: 'Completed' },
+        { id: 'active', label: 'Active' },
+        { id: 'upcoming', label: 'Upcoming' },
+        { id: 'inbox', label: 'Inbox' }
+      ];
+
+      function isCalendarDate(value) {
+        if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+        const [year, month, day] = value.split('-').map(Number);
+        const date = new Date(Date.UTC(year, month - 1, day));
+        return date.getUTCFullYear() === year
+          && date.getUTCMonth() === month - 1
+          && date.getUTCDate() === day;
+      }
+
+      function firstStart(task) {
+        return task.starts.length === 0 ? null : task.starts[0];
+      }
+
+      function groupFor(task, today) {
+        if (task.completed) return 'completed';
+        const start = firstStart(task);
+        if (!isCalendarDate(start)) return 'inbox';
+        return start > today ? 'upcoming' : 'active';
+      }
+
+      function completionDateForTree(tree) {
+        const dates = tree.children
+          .filter((task) => task.completed && isCalendarDate(task.completionDate))
+          .map((task) => task.completionDate)
+          .sort();
+        return dates.length === 0 ? 'No recorded date' : dates.at(-1);
+      }
+
+      function displayedDate(task, today) {
+        const start = firstStart(task);
+        if (!isCalendarDate(start)) return null;
+        const group = groupFor(task, today);
+        if (group === 'upcoming' || (group === 'active' && task.recurring)) {
+          return start;
+        }
+        return null;
+      }
+
+      function project(state, groupId) {
+        const standalone = state.standalone.filter((task) => groupFor(task, state.today) === groupId);
+        const trees = state.trees.flatMap((tree) => {
+          const children = tree.children.filter((task) => groupFor(task, state.today) === groupId);
+          return children.length === 0 ? [] : [{
+            main: tree.main,
+            children,
+            completedDate: groupId === 'completed' ? completionDateForTree(tree) : null
+          }];
+        });
+        return { standalone, trees };
+      }
+
+      function completedDateGroups(state) {
+        const entries = new Map();
+        for (const task of state.standalone.filter((item) => item.completed)) {
+          const date = isCalendarDate(task.completionDate) ? task.completionDate : 'No recorded date';
+          const entry = entries.get(date) || { date, standalone: [], trees: [] };
+          entry.standalone.push(task);
+          entries.set(date, entry);
+        }
+        for (const tree of state.trees) {
+          const children = tree.children.filter((task) => task.completed);
+          if (children.length === 0) continue;
+          const date = completionDateForTree(tree);
+          const entry = entries.get(date) || { date, standalone: [], trees: [] };
+          entry.trees.push({ main: tree.main, children, completedDate: date });
+          entries.set(date, entry);
+        }
+        return [...entries.values()].sort((left, right) => {
+          if (left.date === 'No recorded date') return 1;
+          if (right.date === 'No recorded date') return -1;
+          return right.date.localeCompare(left.date);
+        });
+      }
+
+      function toggle(state, taskId) {
+        const all = [...state.standalone, ...state.trees.flatMap((tree) => tree.children)];
+        const task = all.find((item) => item.id === taskId);
+        if (!task) return state;
+        const completed = !task.completed;
+        return {
+          ...state,
+          standalone: state.standalone.map((item) => item.id === taskId
+            ? { ...item, completed, completionDate: completed ? state.today : null }
+            : item),
+          trees: state.trees.map((tree) => ({
+            ...tree,
+            children: tree.children.map((item) => item.id === taskId
+              ? { ...item, completed, completionDate: completed ? state.today : null }
+              : item)
+          }))
+        };
+      }
+
+      function setToday(state, today) {
+        return { ...state, today };
+      }
+
+      return {
+        GROUPS,
+        completedDateGroups,
+        displayedDate,
+        groupFor,
+        isCalendarDate,
+        project,
+        setToday,
+        toggle
+      };
+    })();
+
+    const initialState = () => ({
+      today: '2026-09-08',
+      standalone: [
+        { id: 'standalone-inbox', text: '安排下周回顾', completed: false, starts: [], completionDate: null },
+        { id: 'standalone-invalid', text: '修复旧链接', completed: false, starts: ['wrong'], completionDate: null },
+        { id: 'weekly-review', text: '每周复盘', completed: false, starts: ['2026-09-08'], completionDate: null, recurring: true }
+      ],
+      trees: [{
+        main: '搭建 Obsidian 格式笔记',
+        children: [
+          { id: 'bm25', text: '启用 BM25 查询', completed: true, starts: ['2026-08-26'], completionDate: '2026-08-27' },
+          { id: 'writing-flow', text: '梳理写笔记流程', completed: true, starts: ['2026-08-28'], completionDate: '2026-08-28' },
+          { id: 'wiki-meaning', text: '理解 wiki 中的 6 类文件的准确含义', completed: false, starts: ['2026-09-08'], completionDate: null },
+          { id: 'skill-logic', text: 'wiki 中的 6 类文件必须在 Skill 中有清晰的创建逻辑', completed: false, starts: ['2026-09-16'], completionDate: null },
+          { id: 'template', text: 'wiki 中的 6 类文件的内容模板需要固定', completed: false, starts: ['2026-09-16'], completionDate: null },
+          { id: 'agent', text: '确定是否启用 Agent', completed: false, starts: [], completionDate: null }
+        ]
+      }]
+    });
+
+    let state = initialState();
+    let currentView = 'active';
+    let currentScenario = 'split';
+    let stepIndex = 0;
+    let lastChange = '初始状态已载入。';
+
+    const scenarios = {
+      split: {
+        label: '四组拆分',
+        description: '观察同一 Main Task 在四组中作上下文。Upcoming 显示 start；Completed 仅显示日期标题；Active 仅循环 Task 显示日期。',
+        steps: [
+          { label: '重置示例', run: () => reset() },
+          { label: '查看 Completed', run: () => setView('completed') },
+          { label: '查看 Active', run: () => setView('active') },
+          { label: '查看 Upcoming', run: () => setView('upcoming') },
+          { label: '查看 Inbox', run: () => setView('inbox') }
+        ]
+      },
+      completion: {
+        label: '部分完成 tree',
+        description: '完成一个 Upcoming sub-task。Tree 不必全完成，也会按已完成 sub-task 的最大日期进入 Completed。',
+        steps: [
+          { label: '重置示例', run: () => reset() },
+          { label: '打开 Upcoming', run: () => setView('upcoming') },
+          { label: '完成“创建逻辑”', run: () => complete('skill-logic') },
+          { label: '查看 Completed', run: () => setView('completed') }
+        ]
+      },
+      dates: {
+        label: '日期边界',
+        description: '同一有效 start 会因 Today 改变而在 Upcoming 与 Active 之间移动。无效 start 始终在 Inbox。',
+        steps: [
+          { label: '重置示例', run: () => reset() },
+          { label: 'Today 设为 2026-09-16', run: () => setToday('2026-09-16') },
+          { label: '查看 Active', run: () => setView('active') },
+          { label: '查看 Inbox', run: () => setView('inbox') }
+        ]
+      }
+    };
+
+    function reset() {
+      state = initialState();
+      lastChange = '重置为初始示例。';
+      render();
+    }
+
+    function setToday(today) {
+      state = TaskGroups.setToday(state, today);
+      lastChange = `Today 改为 ${today}。`;
+      render();
+    }
+
+    function setView(view) {
+      currentView = view;
+      lastChange = `切换到 ${TaskGroups.GROUPS.find((group) => group.id === view).label}。`;
+      render();
+    }
+
+    function complete(taskId) {
+      const task = [...state.standalone, ...state.trees.flatMap((tree) => tree.children)]
+        .find((item) => item.id === taskId);
+      if (task && !task.completed) {
+        state = TaskGroups.toggle(state, taskId);
+        lastChange = `完成“${task.text}”，completion 日期为 ${state.today}。`;
+        render();
+      }
+    }
+
+    function createTask(task, child = false) {
+      const label = document.createElement('label');
+      label.className = `task${child ? ' child' : ''}${task.completed ? ' done' : ''}`;
+      const checkbox = document.createElement('input');
+      checkbox.type = 'checkbox';
+      checkbox.checked = task.completed;
+      checkbox.addEventListener('change', () => {
+        state = TaskGroups.toggle(state, task.id);
+        lastChange = `${task.completed ? '恢复' : '完成'}“${task.text}”。`;
+        render();
+      });
+      const text = document.createElement('span');
+      text.textContent = task.text;
+      const displayedDate = TaskGroups.displayedDate(task, state.today);
+      if (displayedDate) {
+        const badge = document.createElement('small');
+        badge.className = 'badge';
+        badge.textContent = displayedDate;
+        text.append(badge);
+      }
+      label.append(checkbox, text);
+      return label;
+    }
+
+    function renderTree(tree) {
+      const container = document.createElement('section');
+      container.className = 'tree';
+      const main = document.createElement('p');
+      main.className = 'main-context';
+      main.textContent = tree.main;
+      container.append(main);
+      tree.children.forEach((task) => container.append(createTask(task, true)));
+      return container;
+    }
+
+    function renderProjection(projection) {
+      const fragment = document.createDocumentFragment();
+      projection.standalone.forEach((task) => fragment.append(createTask(task)));
+      projection.trees.forEach((tree) => fragment.append(renderTree(tree)));
+      if (projection.standalone.length === 0 && projection.trees.length === 0) {
+        const empty = document.createElement('p');
+        empty.className = 'view-empty';
+        empty.textContent = '此组没有 Task。';
+        fragment.append(empty);
+      }
+      return fragment;
+    }
+
+    function renderCompleted() {
+      const content = document.createDocumentFragment();
+      const dateGroups = TaskGroups.completedDateGroups(state);
+      if (dateGroups.length === 0) return renderProjection({ standalone: [], trees: [] });
+      dateGroups.forEach((dateGroup) => {
+        const section = document.createElement('section');
+        section.className = 'date-group';
+        const heading = document.createElement('h3');
+        heading.textContent = dateGroup.date;
+        section.append(heading);
+        dateGroup.standalone.forEach((task) => section.append(createTask(task)));
+        dateGroup.trees.forEach((tree) => section.append(renderTree(tree)));
+        content.append(section);
+      });
+      return content;
+    }
+
+    function renderState() {
+      document.querySelector('#today-state').textContent = `Today：${state.today}`;
+      const list = document.querySelector('#state-list');
+      list.replaceChildren();
+      const all = [
+        ...state.standalone.map((task) => ({ task, parent: null })),
+        ...state.trees.flatMap((tree) => tree.children.map((task) => ({ task, parent: tree.main })))
+      ];
+      all.forEach(({ task, parent }) => {
+        const item = document.createElement('li');
+        const name = document.createElement('strong');
+        name.textContent = task.text;
+        const detail = document.createElement('small');
+        const start = task.starts.length === 0 ? '无 start' : `首个 start：${task.starts[0]}`;
+        const category = TaskGroups.GROUPS.find((group) => group.id === TaskGroups.groupFor(task, state.today)).label;
+        detail.textContent = `${parent ? `Main：${parent}；` : ''}${task.completed ? '已完成' : '未完成'}；${start}；组：${category}`;
+        item.append(name, detail);
+        list.append(item);
+      });
+    }
+
+    function renderScenarios() {
+      const tabs = document.querySelector('#scenario-tabs');
+      tabs.replaceChildren();
+      Object.entries(scenarios).forEach(([id, scenario]) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = `scenario-tab${id === currentScenario ? ' selected' : ''}`;
+        button.textContent = scenario.label;
+        button.addEventListener('click', () => {
+          currentScenario = id;
+          stepIndex = 0;
+          reset();
+        });
+        tabs.append(button);
+      });
+      const scenario = scenarios[currentScenario];
+      document.querySelector('#scenario-copy').textContent = scenario.description;
+      const steps = document.querySelector('#scenario-steps');
+      steps.replaceChildren();
+      scenario.steps.forEach((step, index) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = `step${index === stepIndex ? ' current' : ''}`;
+        button.textContent = `${index + 1}. ${step.label}`;
+        button.addEventListener('click', () => {
+          step.run();
+          stepIndex = Math.min(index + 1, scenario.steps.length - 1);
+          renderScenarios();
+        });
+        steps.append(button);
+      });
+    }
+
+    function render() {
+      const tabs = document.querySelector('#view-tabs');
+      tabs.replaceChildren();
+      TaskGroups.GROUPS.forEach((group) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = `view-tab${group.id === currentView ? ' selected' : ''}`;
+        button.textContent = group.label;
+        button.addEventListener('click', () => setView(group.id));
+        tabs.append(button);
+      });
+      const content = document.querySelector('#view-content');
+      content.replaceChildren(currentView === 'completed'
+        ? renderCompleted()
+        : renderProjection(TaskGroups.project(state, currentView)));
+      document.querySelector('#last-change').textContent = lastChange;
+      renderState();
+      renderScenarios();
+    }
+
+    document.querySelector('.free-buttons').addEventListener('click', (event) => {
+      const action = event.target.dataset.action;
+      if (action === 'reset') reset();
+      if (action === 'today-0908') setToday('2026-09-08');
+      if (action === 'today-0916') setToday('2026-09-16');
+      if (action === 'today-0920') setToday('2026-09-20');
+    });
+
+    render();
+  </script>
+</body>
+</html>
