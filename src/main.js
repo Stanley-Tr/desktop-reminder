@@ -104,18 +104,6 @@ if (!hasSingleInstanceLock) {
         validateCompletedGrouping(completedGrouping)
       ))
     ));
-    ipcMain.handle('reminders:toggle-main-task', async (_event, view, reference, confirmed, completedGrouping) => {
-      if (typeof confirmed !== 'boolean') {
-        throw new TypeError('Main task confirmation must be a boolean.');
-      }
-      const result = await reminderService.toggleMainTask(
-        validateView(view),
-        validateReminderReference(reference),
-        confirmed,
-        validateCompletedGrouping(completedGrouping)
-      );
-      return result.confirmationRequired ? result : sendReminderOperationResult(result);
-    });
     ipcMain.handle('reminders:change-view', (_event, view) => {
       changeView(view);
       return currentView;
@@ -149,7 +137,7 @@ if (!hasSingleInstanceLock) {
     windowManager.window?.webContents.send('view:changed', currentView);
   }
 
-  async function reloadReminders(completedGrouping = 'type') {
+  async function reloadReminders(completedGrouping = 'date') {
     const reminderView = await reminderService.reload(currentView, completedGrouping);
     trayManager.setTaskDocumentNames(await getTaskDocumentNames());
     if (reminderView.operationErrorCode) {
@@ -239,8 +227,8 @@ function resolveDataDirectory() {
 }
 
 function validateView(view) {
-  if (view !== 'active' && view !== 'all-open' && view !== 'completed') {
-    throw new TypeError('Reminder view must be active, all-open, or completed.');
+  if (!['active', 'completed', 'upcoming', 'inbox'].includes(view)) {
+    throw new TypeError('Reminder view must be active, completed, upcoming, or inbox.');
   }
 
   return view;
@@ -248,7 +236,7 @@ function validateView(view) {
 
 function validateCompletedGrouping(grouping) {
   if (grouping === undefined || grouping === 'type' || grouping === 'date') {
-    return grouping || 'type';
+    return grouping || 'date';
   }
 
   throw new TypeError('Completed reminder grouping must be date or type.');

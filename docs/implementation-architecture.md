@@ -28,7 +28,7 @@ Electron、Node.js 或目录结构。**Current reference implementation** 仅说
 
 | 数据 | 所有者与规则 |
 | --- | --- |
-| 提醒内容及其完成状态 | 用户拥有的 UTF-8 `reminders.md`。它是唯一内容来源；仅按产品 Reference 修改受控 checklist 行，保留未知行、顺序和已有换行约定。 |
+| 提醒内容及其完成状态 | 用户拥有的 `tasks\` 目录中直接 UTF-8 `.md` Task Documents。它们是唯一内容来源；仅按产品 Reference 修改受控 checklist 行，保留未知行、顺序和已有换行约定。 |
 | 中国工作日表 | 用户维护的 `china-workdays.json`。实现只读取和验证；不得下载、生成、修复或写回。 |
 | 设置 | 用户维护的 `settings.json`。实现可读取、校验并用默认值补全，但不得重写用户设置。 |
 | 窗口状态 | 应用维护且可删除的 `state.json`。它只保存窗口边界，损坏或缺失时可回退。 |
@@ -44,15 +44,15 @@ Domain 逻辑必须可脱离 UI、文件和宿主系统以确定方式测试。�
 
 - 严格识别产品 Reference 定义的 Markdown、Task 树和 lowercase metadata；
 - 使用受控的“当前文档行 + 预期完成状态”引用，而非 Task 文本；
-- 构建 `active`、`all-open`、`completed` 视图及 Completed 的 `date`/`type` 分组；
-- 普通完成、恢复、Main Task 批量完成、循环推进和失败时不写入；
+- 构建 `active`、`completed`、`upcoming`、`inbox` 视图及 Completed 的 `date`/`type` 分组；
+- 普通完成、恢复、循环推进和失败时不写入；
 - 保留非目标文本和原始换行风格的序列化；
 - 设置默认值合并、窗口边界回退与主显示器位置计算。
 
 ### 受控的语义跨边界 API
 
 Renderer、菜单或其他 UI 只能请求有限的用户意图，例如加载或 Reload reminders、切换某个
-已验证的 Task、确认 Main Task 完成、切换视图、Reload settings、打开固定提醒文件、显示
+已验证的 Task、切换视图、Reload settings、打开固定提醒文件、显示
 上下文菜单和退出。API 必须：
 
 - 验证 view、Completed 分组、确认值和 Task 引用的形状；
@@ -140,15 +140,14 @@ tests\                             node:test 与 Playwright Electron 测试
 | `reminders.load(view, completedGrouping)` | `reminders:load`，读取受控 view model。 |
 | `reminders.reload(completedGrouping)` | `reminders:reload`，刷新 reminders 与 workday 数据。 |
 | `reminders.toggle(view, reference, completedGrouping)` | `reminders:toggle`，执行普通或循环单项操作。 |
-| `reminders.toggleMainTask(view, reference, confirmed, completedGrouping)` | `reminders:toggle-main-task`，可能返回 `confirmationRequired`。 |
-| `reminders.changeView(view)` | `reminders:change-view`，只接受三种 view。 |
+| `reminders.changeView(view)` | `reminders:change-view`，只接受四种 view。 |
 | `settings.reload()` | `settings:reload`。 |
 | `app.openContextMenu()` | `app:open-context-menu`。 |
 | `app.openReminderEditor()` | `app:open-reminder-editor`。 |
 | `app.exit()` | `app:exit`。 |
 | `events.onRemindersChanged(callback)` 等 | 订阅 `reminders:changed`、`settings:changed`、`view:changed`、`operation:error`，并可取消订阅。 |
 
-`main.js` 验证 `active`、`all-open`、`completed`，验证 Completed 的 `type`/`date`，并将
+`main.js` 验证 `active`、`completed`、`upcoming`、`inbox`，验证 Completed 的 `type`/`date`，并将
 Task 引用限制为正整数 `lineNumber` 与布尔 `expectedCompleted`。`operation:error` 只发送
 code 和已验证的可选引用。
 
@@ -157,9 +156,9 @@ code 和已验证的可选引用。
 | Required contract | 当前实现方式 |
 | --- | --- |
 | 分层 | `src\domain\` 不导入 Electron；`ReminderService` 与 `SettingsService` 编排 Repository；`infrastructure\` 接触 Node/Electron；`main.js` 组合。 |
-| 数据所有权 | `FileReminderRepository` 只读写 `reminders.md`；工作日 Repository 只读；`SettingsService` 合并而不写 settings；`JsonStore` 仅保存 window state。 |
+| 数据所有权 | `TaskDocumentRepository` 只读写固定 Task Document；工作日 Repository 只读；`SettingsService` 合并而不写 settings；`JsonStore` 仅保存 window state。 |
 | 写入真实性 | `ReminderService` 每次操作先读、验证、写入，再调用 `load()`；catch 分支记录错误并以磁盘内容构建 view。 |
-| 安全能力 | `WindowManager` 使用 `contextIsolation: true`、`nodeIntegration: false` 和 `sandbox: true`；`ExternalEditor` 以配置 command 和固定 `reminderPath` 直接 `spawn`，不使用 shell。 |
+| 安全能力 | `WindowManager` 使用 `contextIsolation: true`、`nodeIntegration: false` 和 `sandbox: true`；`ExternalEditor` 以配置 command 和已验证 Task Document 路径直接 `spawn`，不使用 shell。 |
 | 平台隔离 | `WindowManager` 管理 BrowserWindow、边界和快捷键恢复结果；`TrayManager` 创建唯一 Tray 与原生 `View` 菜单；两者都不含 Reminder Domain 规则。 |
 | 测试 | `node:test` 覆盖 Domain/Application/Infrastructure 的确定逻辑；`tests\e2e\desktop-reminder.spec.js` 以项目 Electron 测试稳定的 Preload、IPC 与 Renderer 流程。 |
 

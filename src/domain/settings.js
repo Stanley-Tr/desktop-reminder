@@ -32,10 +32,12 @@ const DEFAULT_SETTINGS = Object.freeze({
   emptyState: Object.freeze({
     activeTitle: '✓ All done',
     activeMessage: '今天的提醒都完成了',
-    allOpenTitle: 'All clear',
-    allOpenMessage: 'No open reminders',
     completedTitle: 'No completed items',
-    completedMessage: '还没有已完成的提醒'
+    completedMessage: '还没有已完成的提醒',
+    upcomingTitle: 'No upcoming items',
+    upcomingMessage: '没有即将开始的提醒',
+    inboxTitle: 'Inbox is clear',
+    inboxMessage: '没有未安排的提醒'
   }),
   editor: Object.freeze({
     command: 'C:\\Program Files\\Notepad++\\notepad++.exe'
@@ -96,10 +98,12 @@ function mergeSettings(candidate) {
     emptyState: mergeSection(candidate.emptyState, DEFAULT_SETTINGS.emptyState, {
       activeTitle: isString,
       activeMessage: isString,
-      allOpenTitle: isString,
-      allOpenMessage: isString,
       completedTitle: isString,
-      completedMessage: isString
+      completedMessage: isString,
+      upcomingTitle: isString,
+      upcomingMessage: isString,
+      inboxTitle: isString,
+      inboxMessage: isString
     }),
     editor: mergeSection(candidate.editor, DEFAULT_SETTINGS.editor, {
       command: isNonEmptyString

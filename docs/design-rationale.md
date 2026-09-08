@@ -23,14 +23,15 @@
 **背景。** 提醒需要完成日期、延后、循环和少量父子任务，而不应发展成完整项目管理系统。
 
 **选择。** Completion、`[start::...]` 和 `[repeat::...]` 使用 lowercase inline metadata。
-完成日期服务于 Completed 的日期分组；start 只过滤 Active；有效循环 Task 只允许未完成的
-独立 Task，且每次从原 start 推进一个周期。顶层 Main Task 与紧邻的一级 Tab/四空格
-sub-task 构成 Task tree；复杂 Main Task 完成需确认。Completed 默认 `By date`，运行内可
-切换为 `By type`。
+每个 checkbox Task 依照其完成状态和第一个真实 lowercase start 恰好分类到 Active、
+Completed、Upcoming 或 Inbox。有效循环 Task 只允许未完成的独立 Task，且每次从原 start
+推进一个周期。没有 checkbox 的顶层 plain Main Task 与紧邻的一级 Tab/四空格 sub-task 构成
+Task tree；Main 只提供可重复的显示 context，不能完成或循环。Completed 默认 `By date`，
+运行内可切换为 `By type`；树按其已完成 Sub-task 的最新有效日期分组。
 
 **替代方案与后果。** 单独日历、日期选择器、多层树、父项自动完成、循环 DSL 或历史表会增加
-输入模型和迁移成本。当前模型保持可读且可测试，但不支持多级树、进度、自动父项状态、多地区
-日历或复杂周期；无效循环声明阻止写入而不猜测。
+输入模型和迁移成本。当前模型保持可读且可测试，但不支持 checkbox Main 的兼容/自动迁移、
+多级树、进度、自动父项状态、多地区日历或复杂周期；无效循环声明阻止写入而不猜测。
 
 **重新评估条件。** 需要日期编辑 UI、更多循环表达式、历史分析、多层依赖或本地化日历时。
 

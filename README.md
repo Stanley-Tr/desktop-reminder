@@ -51,14 +51,15 @@ Expected result:
 
 ## Reminder Format
 
-`data/reminders.md` is private local data and is not committed to Git. After a
-fresh clone, create it from the tracked template:
+Task Documents in `data\tasks\` are private local data and are not committed to Git.
+After a fresh clone, create a Task Document from the tracked template:
 
 ```powershell
-Copy-Item data/reminders.example.md data/reminders.md
+New-Item -ItemType Directory -Force data\tasks
+Copy-Item data\reminders.example.md data\tasks\reminders.md
 ```
 
-Then edit `data/reminders.md` with Notepad++:
+Then edit `data\tasks\reminders.md` with Notepad++:
 
 ```markdown
 ## 英语
@@ -71,11 +72,23 @@ Then edit `data/reminders.md` with Notepad++:
 - [ ] 先完成可运行版本
 ```
 
-Only the following reminder syntax is supported:
+Only the following checkbox Task syntax is supported:
 
 - `## ` group headings;
 - `- [ ] ` active items;
 - `- [x] ` and `- [X] ` completed items.
+
+A plain list item becomes non-actionable Main Task context only when it is immediately
+followed by one or more directly indented (one Tab or four spaces) checkbox Sub-tasks:
+
+```markdown
+- Release
+    - [ ] Ship
+    - [ ] Announce
+```
+
+Main Tasks have no checkbox and never change document state. Legacy checkbox Main syntax
+is not a tree and is not converted automatically.
 
 When a Checkbox marks an item complete, the app appends
 `[completion::YYYY-MM-DD]` using the local Windows date. This inline metadata is
@@ -95,9 +108,13 @@ Lowercase metadata is hidden from the card, except that a valid open independent
 - [ ] Month-end review [start::2026-01-31] [repeat::month]
 ```
 
-- `[start::YYYY-MM-DD]` hides an incomplete independent Task from Active view when its date is later than today.
+- The first lowercase `[start::YYYY-MM-DD]` classifies an unchecked Task: real dates on or
+  before today are Active, real future dates are Upcoming, and missing or invalid starts
+  are Inbox. Completed checkbox Tasks appear only in Completed.
 - A recurring Task must be an independent, unchecked Task with exactly one valid lowercase start marker and one supported lowercase repeat marker.
-- In Active and All open, a valid recurring Task displays its raw `YYYY-MM-DD` Schedule Anchor after its Task text. Completed, normal, invalid, and task-tree items do not display a date.
+- In Active, a valid recurring Task displays its raw `YYYY-MM-DD` Schedule Anchor after its
+  Task text. Upcoming displays every Task's start date once; Inbox and Completed rows show
+  no inline dates.
 - Closing `[repeat::week]` adds seven calendar days; `[repeat::month]` uses the same day next month or that month's last day; `[repeat::workday]` uses the next date in `data\china-workdays.json`.
 - A recurring close updates only the start marker and keeps the Task unchecked. If the next date is still today or overdue, it remains in Active view.
 - Invalid recurring metadata or an invalid workday schedule blocks the close. Correct the data, then use `Reload reminders`.

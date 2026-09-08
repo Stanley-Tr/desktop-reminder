@@ -32,10 +32,12 @@
   "emptyState": {
     "activeTitle": "All done",
     "activeMessage": "No active reminders",
-    "allOpenTitle": "All clear",
-    "allOpenMessage": "No open reminders",
     "completedTitle": "No completed items",
-    "completedMessage": "There are no completed reminders"
+    "completedMessage": "There are no completed reminders",
+    "upcomingTitle": "No upcoming items",
+    "upcomingMessage": "No upcoming reminders",
+    "inboxTitle": "Inbox is clear",
+    "inboxMessage": "No unscheduled reminders"
   },
   "editor": {
     "command": "C:\\Program Files (x86)\\Notepad++\\notepad++.exe"

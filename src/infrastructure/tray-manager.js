@@ -59,8 +59,9 @@ class TrayManager {
         label: 'View',
         submenu: [
           createViewMenuItem('Active', 'active', this.view, this.onChangeView),
-          createViewMenuItem('All open', 'all-open', this.view, this.onChangeView),
-          createViewMenuItem('Completed', 'completed', this.view, this.onChangeView)
+          createViewMenuItem('Completed', 'completed', this.view, this.onChangeView),
+          createViewMenuItem('Upcoming', 'upcoming', this.view, this.onChangeView),
+          createViewMenuItem('Inbox', 'inbox', this.view, this.onChangeView)
         ]
       },
       {

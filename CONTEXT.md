@@ -6,6 +6,18 @@ Desktop Reminder renders user-maintained Markdown checklist items as desktop tas
 A user-maintained `.md` file directly inside the data directory's `tasks/` folder. Desktop Reminder reads all Task Documents as one combined Task source without persistent source labels; a Task exposes its originating Task Document file name in a native hover tooltip.
 _Avoid_: Task file, reminder file
 
+**Main Task**:
+A plain Markdown list item immediately followed by one or more directly indented checkbox sub-tasks. It provides Task tree context but is not a Task and has no checkbox or completion state.
+_Avoid_: Parent Task, container Task
+
+**Sub-task**:
+A directly indented checkbox Task belonging to a Main Task.
+_Avoid_: Child item, child Task
+
+**Task Tree**:
+A Main Task together with its directly indented Sub-tasks.
+_Avoid_: Main-task tree, task group
+
 ## Task lifecycle
 
 **Close a Task**:
@@ -25,8 +37,12 @@ The current start date from which a Recurring Task advances by exactly one Repea
 _Avoid_: Close date, today
 
 **Displayed Schedule Anchor**:
-The Schedule Anchor shown as an unbroken `YYYY-MM-DD` date-only, visually secondary inline value after one space following its valid, open, independent Recurring Task text whenever that Task is visible in Active or All open.
+The Schedule Anchor shown as an unbroken `YYYY-MM-DD` date-only, visually secondary inline value after one space following its valid, open, independent Recurring Task text whenever that Task is visible in Active or Upcoming.
 _Avoid_: Start metadata text, due date
+
+**Displayed Start Date**:
+The first valid start date shown as an unbroken `YYYY-MM-DD` inline value after an Upcoming Task. For an Upcoming Recurring Task, it is also the Displayed Schedule Anchor and appears only once.
+_Avoid_: Due date, duplicate schedule anchor
 
 **Repeat Marker**:
 Inline Markdown metadata that declares a Task's Repeat Interval.
@@ -113,5 +129,23 @@ The optional, validated Task reference attached to an Operation Error so the Ren
 _Avoid_: Task text match, inferred error item
 
 **Completion-Date Grouping**:
-A Completed-only presentation that groups completed Tasks by a single valid `YYYY-MM-DD` completion metadata value. Tasks with missing, invalid, or multiple completion metadata values belong to the fixed "No recorded date" group and are never inferred or rewritten.
+A Completed-only presentation that groups an independent completed Task by its valid `YYYY-MM-DD` completion metadata value, or a Task Tree by the latest valid completion date among its completed Sub-tasks. A Task or Task Tree with no valid date belongs to the fixed "No recorded date" group.
 _Avoid_: Completion history, inferred completion date
+
+**Task Tree Completion Date**:
+The latest valid `YYYY-MM-DD` completion date among a Task Tree's completed Sub-tasks. It exists when at least one Sub-task has a valid completion date; not all Sub-tasks need be completed.
+_Avoid_: Main completion marker, tree close date
+
+## Task views
+
+**Active Task**:
+An unchecked Task whose first lowercase start marker names a real date on or before today.
+_Avoid_: Current Task, due Task
+
+**Upcoming Task**:
+An unchecked Task whose first lowercase start marker names a real date after today.
+_Avoid_: Incoming Task, future Task
+
+**Inbox Task**:
+An unchecked Task with no first lowercase start marker that names a real calendar date.
+_Avoid_: Unscheduled Task, unplanned Task

@@ -3,8 +3,6 @@ const {
   hasRepeatMarker,
   hasWorkdayRepeatMarker,
   parseReminders,
-  countUnfinishedSubtasks,
-  toggleMainTask,
   toggleRecurringReminder,
   toggleReminder,
   validateChinaWorkdays
@@ -20,7 +18,7 @@ class ReminderService {
     this.hasLoadedWorkdaySchedule = false;
   }
 
-  async load(view, completedGrouping = 'type') {
+  async load(view, completedGrouping = 'date') {
     try {
       const taskDocuments = await readTaskDocuments(this.reminderRepository);
       const documents = taskDocuments.documents.map(({ name, markdown }) => ({
@@ -36,7 +34,7 @@ class ReminderService {
           getRemindersForView(document, view, formatLocalDate(this.now()), completedGrouping),
           name
         )
-      )));
+      )), view);
       if (view === 'completed' && completedGrouping === 'date') {
         sortCompletionDateGroups(reminderView.groups);
       }
@@ -49,7 +47,7 @@ class ReminderService {
     }
   }
 
-  async toggle(view, reference, completedGrouping = 'type') {
+  async toggle(view, reference, completedGrouping = 'date') {
     let document;
 
     try {
@@ -70,31 +68,6 @@ class ReminderService {
     return this.load(view, completedGrouping);
   }
 
-  async toggleMainTask(view, reference, confirmed, completedGrouping = 'type') {
-    try {
-      const document = parseReminders(await readTaskDocument(this.reminderRepository, reference));
-      if (hasRepeatMarker(document, reference)) {
-        throw createOperationError('RECURRENCE_TASK_NOT_INDEPENDENT');
-      }
-      const unfinishedSubtaskCount = countUnfinishedSubtasks(document, reference);
-      if (!confirmed && !reference.expectedCompleted && unfinishedSubtaskCount >= 2) {
-        return { confirmationRequired: true };
-      }
-
-      const updatedMarkdown = toggleMainTask(document, reference, formatLocalDate(this.now()));
-      await writeTaskDocument(this.reminderRepository, reference, updatedMarkdown);
-    } catch (error) {
-      console.error('Unable to toggle main task.', error);
-      return attachOperationError(
-        await this.load(view, completedGrouping),
-        error.code || 'REMINDER_TOGGLE_FAILED',
-        reference
-      );
-    }
-
-    return this.load(view, completedGrouping);
-  }
-
   async listTaskDocuments() {
     if (typeof this.reminderRepository.list !== 'function') {
       return [];
@@ -103,7 +76,7 @@ class ReminderService {
     return this.reminderRepository.list();
   }
 
-  async reload(view, completedGrouping = 'type') {
+  async reload(view, completedGrouping = 'date') {
     const errorCode = await this.loadWorkdaySchedule(true);
     const reminderView = await this.load(view, completedGrouping);
     const operationErrorCode = errorCode || reminderView.operationErrorCode;
@@ -197,7 +170,7 @@ async function writeTaskDocument(reminderRepository, reference, markdown) {
     : reminderRepository.write(markdown);
 }
 
-function combineReminderViews(reminderViews) {
+function combineReminderViews(reminderViews, view) {
   const groups = [];
   const groupsByTitle = new Map();
   const ungroupedItems = [];
@@ -205,6 +178,10 @@ function combineReminderViews(reminderViews) {
   for (const reminderView of reminderViews) {
     ungroupedItems.push(...reminderView.ungroupedItems);
     for (const group of reminderView.groups) {
+      if (view === 'upcoming') {
+        groups.push(group);
+        continue;
+      }
       const combinedGroup = groupsByTitle.get(group.title) || { title: group.title, items: [] };
       if (!groupsByTitle.has(group.title)) {
         groupsByTitle.set(group.title, combinedGroup);
@@ -244,6 +221,10 @@ function qualifyReminderView(reminderView, taskDocumentName) {
 }
 
 function qualifyReminderItem(item, taskDocumentName) {
+  if (!item.reference) {
+    return item;
+  }
+
   return {
     ...item,
     reference: { ...item.reference, taskDocumentName }

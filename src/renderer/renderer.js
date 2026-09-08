@@ -18,8 +18,9 @@ let completedGrouping = 'date';
 let reminderRequestVersion = 0;
 const views = [
   { value: 'active', label: 'Active' },
-  { value: 'all-open', label: 'All open' },
-  { value: 'completed', label: 'Completed' }
+  { value: 'completed', label: 'Completed' },
+  { value: 'upcoming', label: 'Upcoming' },
+  { value: 'inbox', label: 'Inbox' }
 ];
 
 reminderApi.events.onSettingsChanged((settings) => {
@@ -167,7 +168,6 @@ async function loadReminders() {
 
 function renderReminders(reminderView) {
   content.replaceChildren();
-  document.querySelector('.confirmation-overlay')?.remove();
 
   for (const item of reminderView.ungroupedItems) {
     content.append(createReminderItem(item));
@@ -257,11 +257,23 @@ function closeMenus() {
 }
 
 function createReminderItem(item) {
-  const label = document.createElement('label');
-  label.className = `reminder-item${item.taskType ? ` ${item.taskType}` : ''}`;
-  label.title = item.reference.taskDocumentName;
+  const isMainTask = item.taskType === 'main-task';
+  const container = document.createElement(isMainTask ? 'div' : 'label');
+  container.className = `reminder-item${item.taskType ? ` ${item.taskType}` : ''}`;
+  if (!isMainTask) {
+    container.title = item.reference.taskDocumentName;
+  }
   if (isOperationErrorTarget(item.reference)) {
-    label.classList.add('operation-error-target');
+    container.classList.add('operation-error-target');
+  }
+
+  const text = document.createElement('span');
+  text.className = 'reminder-item-text';
+  text.textContent = item.text;
+
+  if (isMainTask) {
+    container.append(text);
+    return container;
   }
 
   const checkbox = document.createElement('input');
@@ -270,11 +282,6 @@ function createReminderItem(item) {
   checkbox.setAttribute('aria-label', `Toggle ${item.text}`);
   checkbox.addEventListener('change', async () => {
     checkbox.disabled = true;
-    if (item.taskType === 'main-task') {
-      await handleMainTaskToggle(item);
-      return;
-    }
-
     const requestVersion = ++reminderRequestVersion;
     const reminderView = await reminderApi.reminders.toggle(
       currentView,
@@ -284,82 +291,15 @@ function createReminderItem(item) {
     renderMutationResult(requestVersion, reminderView);
   });
 
-  const text = document.createElement('span');
-  text.className = 'reminder-item-text';
-  text.textContent = item.text;
-
-  if (item.scheduleAnchor) {
-    const scheduleAnchor = document.createElement('span');
-    scheduleAnchor.className = 'reminder-schedule-anchor';
-    scheduleAnchor.textContent = item.scheduleAnchor;
-    text.append(document.createTextNode(' '), scheduleAnchor);
+  const date = item.displayDate || item.scheduleAnchor;
+  if (date) {
+    const displayedDate = document.createElement('span');
+    displayedDate.className = 'reminder-schedule-anchor';
+    displayedDate.textContent = date;
+    text.append(document.createTextNode(' '), displayedDate);
   }
-
-  label.append(checkbox, text);
-  return label;
-}
-
-async function handleMainTaskToggle(item) {
-  const requestVersion = ++reminderRequestVersion;
-  const result = await reminderApi.reminders.toggleMainTask(
-    currentView,
-    item.reference,
-    false,
-    completedGrouping
-  );
-  if (result.confirmationRequired) {
-    if (requestVersion !== reminderRequestVersion) {
-      return;
-    }
-    showMainTaskConfirmation(item);
-    return;
-  }
-  renderMutationResult(requestVersion, result);
-}
-
-function showMainTaskConfirmation(item) {
-  const overlay = document.createElement('div');
-  overlay.className = 'confirmation-overlay';
-  overlay.setAttribute('role', 'dialog');
-  overlay.setAttribute('aria-modal', 'true');
-  overlay.setAttribute('aria-labelledby', 'confirmation-title');
-
-  const dialog = document.createElement('section');
-  dialog.className = 'confirmation-dialog';
-  const title = document.createElement('h2');
-  title.id = 'confirmation-title';
-  title.textContent = 'Complete task?';
-  const message = document.createElement('p');
-  message.textContent = `This will complete ${item.text} and its unfinished sub-tasks.`;
-  const actions = document.createElement('div');
-  actions.className = 'confirmation-actions';
-  const cancel = document.createElement('button');
-  cancel.type = 'button';
-  cancel.textContent = 'Cancel';
-  const confirm = document.createElement('button');
-  confirm.type = 'button';
-  confirm.className = 'confirm';
-  confirm.textContent = 'Confirm';
-
-  cancel.addEventListener('click', () => loadReminders());
-  confirm.addEventListener('click', async () => {
-    cancel.disabled = true;
-    confirm.disabled = true;
-    const requestVersion = ++reminderRequestVersion;
-    const reminderView = await reminderApi.reminders.toggleMainTask(
-      currentView,
-      item.reference,
-      true,
-      completedGrouping
-    );
-    renderMutationResult(requestVersion, reminderView);
-  });
-
-  actions.append(cancel, confirm);
-  dialog.append(title, message, actions);
-  overlay.append(dialog);
-  document.querySelector('#card').append(overlay);
-  confirm.focus();
+  container.append(checkbox, text);
+  return container;
 }
 
 function createEmptyState() {
@@ -402,7 +342,8 @@ function clearOperationError(clearTarget = false) {
 }
 
 function isOperationErrorTarget(reference) {
-  return operationErrorReference !== null
+  return reference !== undefined
+    && operationErrorReference !== null
     && reference.taskDocumentName === operationErrorReference.taskDocumentName
     && reference.lineNumber === operationErrorReference.lineNumber
     && reference.expectedCompleted === operationErrorReference.expectedCompleted;
@@ -425,7 +366,7 @@ function isReminderReference(reference) {
 }
 
 function viewSettingPrefix() {
-  return currentView === 'all-open' ? 'allOpen' : currentView;
+  return currentView;
 }
 
 let currentSettings;

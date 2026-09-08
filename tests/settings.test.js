@@ -24,7 +24,7 @@ test('merges valid settings fields and falls back only invalid or missing fields
   assert.equal(settings.checkbox.accentColor, '#123ABC');
   assert.equal(settings.editor.command, DEFAULT_SETTINGS.editor.command);
   assert.equal(settings.shortcut.show, 'CommandOrControl+Shift+R');
-  assert.equal(settings.emptyState.allOpenTitle, DEFAULT_SETTINGS.emptyState.allOpenTitle);
+  assert.equal(settings.emptyState.upcomingTitle, DEFAULT_SETTINGS.emptyState.upcomingTitle);
   assert.equal(Object.hasOwn(settings, 'unknown'), false);
 });
 

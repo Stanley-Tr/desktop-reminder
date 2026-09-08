@@ -13,8 +13,8 @@
 4. 准备覆盖下列输入的 `reminders.md`：
    - 至少两个 `##` 分组、无分组项、未知 Markdown、重复文字、`CRLF` 或其他既有换行；
    - 未完成和完成项、缺失/无效/重复 completion metadata；
-   - 今天、未来和无效的 start；有效和无效的 week/month/workday repeat；
-   - 带 0–1 个及 2+ 未完成子项的 Main Task，以及无效缩进；
+   - 今天、未来、缺失、空和日历无效的 start；有效和无效的 week/month/workday repeat；
+   - plain Main Task 的完成、Active、Upcoming、Inbox 子项，以及 legacy checkbox Main 和无效缩进；
    - 足够长的文本和足够多的项目以触发换行、滚动及空视图。
 5. 准备严格递增的 `china-workdays.json`，并分别准备无效、空和已耗尽的版本。准备有效和
    无效 JSON 的 `settings.json` 与 `state.json`。
@@ -27,12 +27,12 @@
 
 | 场景 | 操作 | 必须证明的结果 |
 | --- | --- | --- |
-| 三个视图 | 依次选择 `Active`、`All open`、`Completed`。 | Active 隐藏已完成与未来独立 Task；All open 显示未来开放独立 Task；Completed 仅按完成 Main Task 聚合树。源顺序及仅含可见 Task 的标题符合产品 Reference。 |
-| Completed 分组 | 在 Completed 中检查默认 `By date`，切换 `By type`，离开再返回。 | 有效完成日期降序，`No recorded date` 最后；按类型保留标题顺序；分组控件仅在 Completed 中显示，选择只保留本次运行。 |
+| 四个视图 | 依次选择 `Active`、`Completed`、`Upcoming`、`Inbox`。 | 每个 checkbox Task 恰在一个视图；future start 在 Upcoming，缺失/无效 start 在 Inbox；每个可见 Sub-task 有无 checkbox Main context，且只显示匹配子项。 |
+| Completed 分组 | 在 Completed 中检查默认 `By date`，切换 `By type`，离开再返回。 | 有效完成日期降序，`No recorded date` 最后；Task Tree 使用 completed Sub-task 的最新有效日期并允许部分完成；按类型保留标题顺序；分组控件仅在 Completed 中显示，选择只保留本次运行。 |
 | 普通完成与恢复 | 切换一个普通 Task，然后在 Completed 中恢复它。 | 只修改目标 checklist 行；完成写一个当天 lowercase completion marker，恢复移除全部 lowercase completion marker；未知文本、缩进、顺序和换行不变。 |
 | 重复文本与过时引用 | 对重复文本中的一行操作；在操作前外部更改其目标行状态或位置。 | 只变更受控行；过时引用失败，绝不按文字误切换另一行。 |
-| Task tree | 对 0–1 个与 2+ 未完成子项的 Main Task 完成；取消和确认；再恢复子项。 | 需要时确认对话框阻止其他卡片操作；Cancel 不写入；Confirm 使用同一 Today 完成原本未完成的直接子项；恢复子项同时恢复 Main，其他子项不变。 |
-| start 与三种循环 | 检查 future start；分别关闭 week、month、workday 循环 Task。 | future 标准 start 仅从 Active 隐藏；有效循环仅更新唯一 start、保持未完成，并按七天、月末规则或下一严格更晚 workday 推进；有效开放独立循环在 Active/All open 显示 Schedule Anchor。 |
+| Task tree | 在一棵 plain Main Task tree 中分别完成各个 Sub-task；检查 legacy checkbox Main。 | 只写入被点击的 Sub-task；每个视图只显示匹配子项及无 checkbox Main context；legacy checkbox Main 不形成树、不被改写。 |
+| start 与三种循环 | 检查 future、无效和重复 start；分别关闭 week、month、workday 循环 Task。 | 首个 lowercase start 决定视图；Upcoming 显示一个 start，普通 Active/Inbox 不显示日期；有效循环仅更新唯一 start、保持未完成，并在 Active/Upcoming 显示一次 Schedule Anchor。 |
 | 循环拒绝 | 操作重复/无效 start、无效 repeat、树内 repeat、无效或耗尽 workday。 | 不写入、不降级为普通完成；返回稳定 error code 与中文指引；关联 Task 高亮直到成功 `Reload reminders`。 |
 | Reload 范围 | 在外部编辑器中保存 reminders、workdays、settings，分别调用两个 Reload。 | 保存本身不刷新；`Reload reminders` 同时刷新 reminders/workdays；`Reload settings` 只应用设置。成功 reminder Reload 清除错误 banner 与高亮。 |
 | 写入/加载失败 | 模拟拒绝写入、丢失 reminders、无效 settings 或 state。 | 不显示虚假成功；写入失败后卡片重读实际磁盘；可恢复命令错误有稳定 code 与日志；设置/state 回退不使应用崩溃。 |
@@ -104,7 +104,7 @@ Start Desktop Reminder.vbs
 
 - 所运行命令及实际 exit code、测试摘要和失败诊断（若有）；
 - 验证环境、当前本地日期、数据 fixture 与 `settings.json`/workday 变体；
-- 三视图、Completed 分组、普通/循环切换、Task tree、Reload 和错误恢复的观察结果；
+- 四视图、Completed 分组、普通/循环切换、Task tree、Reload 和错误恢复的观察结果；
 - 安全边界的审查或测试证据；
 - Windows Shell 手工结果，包括 `Win+D`、Tray 可见性、Taskbar/`Alt+Tab` 的已知环境差异；
 - 未通过或未执行的项目、原因及后续处理，而不是把它们报告为已通过。
