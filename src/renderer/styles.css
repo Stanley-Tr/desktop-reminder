@@ -162,6 +162,9 @@ body {
   z-index: 2;
   bottom: calc(100% + 8px);
   min-width: 156px;
+  max-height: calc(100vh - (var(--outer-padding) * 2) - 42px);
+  box-sizing: border-box;
+  overflow-y: auto;
   padding: 5px;
   border: 1px solid rgba(58, 82, 118, 0.2);
   border-radius: 12px;
