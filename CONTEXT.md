@@ -6,6 +6,14 @@ Desktop Reminder renders user-maintained Markdown checklist items as desktop tas
 A user-maintained `.md` file directly inside the data directory's `tasks/` folder. Desktop Reminder reads all Task Documents as one combined Task source without persistent source labels; a Task exposes its originating Task Document file name in a native hover tooltip.
 _Avoid_: Task file, reminder file
 
+**Task Note**:
+Plain multi-line source text attached immediately after a Note Host and read in an in-card dialog without Markdown, metadata, or checkbox interpretation.
+_Avoid_: Task description, rich note, inline note
+
+**Note Host**:
+An independent checkbox Task or a Main Task eligible to own one valid Task Note.
+_Avoid_: Sub-task host, note container
+
 **Main Task**:
 A plain Markdown list item immediately followed by one or more directly indented checkbox sub-tasks. It provides Task tree context but is not a Task and has no checkbox or completion state.
 _Avoid_: Parent Task, container Task

@@ -26,6 +26,35 @@
 
 单击 checkbox 完成时仅修改该行并追加当天 `[completion::YYYY-MM-DD]`；在 Completed 中取消选择会移除 lowercase completion metadata。
 
+## 为 Task 添加 Task Note
+
+Task Note 用于保存不适合放在短 Task 文本中的背景、理由和约束。它只能跟在一个独立 checkbox Task 或 plain Main Task 的下一物理行；`[note]` 与 `[/note]` 必须都是第 1 列、全小写且独占一行。
+
+```markdown
+- [ ] Prepare launch brief [start::2026-09-08]
+[note]
+说明这项工作的目标、约束或决策背景。
+
+空行会在阅读框中形成新的段落。
+[/note]
+```
+
+要为整个 Task Tree 写 Note，请将它放在 Main Task 与直接 Sub-task 之间：
+
+```markdown
+- Release checklist
+[note]
+这段说明属于整棵 Task Tree，而不是某一个 Sub-task。
+[/note]
+    - [ ] Ship
+```
+
+Note 至少要有一行非空内容，每个 Note Host 最多有一个有效 Note。Sub-task 不能承载 Note。Note 正文始终是普通文本：即使其中包含 heading、`- [ ] checkbox`、metadata、链接或其他 Markdown，也不会被解析、显示为可操作 Task，或写回 Task Document。
+
+保存 Task Document 后，选择 `...` > `Reload reminders`。有效 Note Host 的文本后会出现紧凑标记；若该 Task 有显示日期，标记在日期之前。点击标记会在卡片内打开只读阅读框。Main Task 仅在其匹配 Sub-task 出现在当前视图时显示标记。
+
+空正文、重复 Note、缺少结束行、错误缩进或 Sub-task 后的 Note 都无效：应用不会显示标记、警告或修复源文件，而是继续按现有规则读取其他内容。关闭或恢复带有效 Note 的 checkbox Task 时，只会改写 checkbox 所在行，Note 保持原样。
+
 ## 使用四个视图
 
 通过卡片、Tray 或右键菜单选择以下固定顺序的视图：

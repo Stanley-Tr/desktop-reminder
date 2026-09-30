@@ -37,6 +37,25 @@ Main Task 仅提供 context：没有 checkbox、完成状态、日期分类、�
 
 这两项都是独立可操作 Task。应用绝不改写此输入；请手动转换为 plain Main syntax。
 
+### Task Note
+
+**Task Note** 是附在一个 **Note Host** 上的多行普通文本。Note Host 只能是独立 checkbox Task 或 plain Main Task；Sub-task 不能承载 Task Note。一个有效 Task Note 紧跟其 Note Host，使用第 1 列、全小写、独占一行的 `[note]` 和 `[/note]`：
+
+```markdown
+- [ ] Coordinate launch [start::2026-09-08]
+[note]
+Record the rationale and constraints here.
+
+Blank lines separate paragraphs.
+[/note]
+```
+
+Main Task 的 Note 必须位于 Main Task 与直接 Sub-task 之间。有效 Note 至少有一行非空正文，每个 Note Host 最多一个有效 Note。正文逐行作为普通文本保留；其中的 heading、checkbox、metadata、链接和其他 Markdown 均不参与 Task、Task Tree 或 metadata 解析。
+
+空正文、重复 delimiter、缺少结束 delimiter、非零缩进 delimiter，或位于 Sub-task 后的候选内容均不是有效 Task Note。它们不阻止加载或 Reload、不显示警告、不自动修复文件，并继续适用既有普通 Markdown 解析规则。
+
+有效 Note Host 在可见时于文本后显示紧凑标记；独立 Task 的标记位于任何显示日期之前。Main Task 仅在至少一个匹配 Sub-task 出现在当前视图时投影，因此其标记也只在这些视图出现。标记打开卡片内的只读普通文本阅读框；打开、关闭或滚动阅读框均不改变 Task、视图成员、引用或源文件。关闭或恢复 checkbox Task 只改写其 checkbox 行，相邻有效 Task Note 保持字节不变。
+
 ## 行内 metadata、完成与循环
 
 只有小写 metadata 有特殊含义，且都从 checkbox Task 的可见文本中隐藏。大小写不同的形式（如 `[Start::2026-09-01]`）保留为普通可见文本。

@@ -169,6 +169,63 @@ test('opens the Task Note attached to a visible Main Task', async () => {
   await expect(window.getByText('Project', { exact: true })).toHaveCount(0);
 });
 
+test('projects a Main Task Note marker in every view with a visible Sub-task', async () => {
+  await expect(window.getByRole('button', { name: 'View note for Project' })).toBeVisible();
+
+  await selectView('Upcoming');
+  await expect(window.getByText('Project', { exact: true })).toBeVisible();
+  await expect(window.getByRole('button', { name: 'View note for Project' })).toBeVisible();
+
+  await selectView('Inbox');
+  await expect(window.getByText('Project', { exact: true })).toHaveCount(0);
+  await expect(window.getByRole('button', { name: 'View note for Project' })).toHaveCount(0);
+});
+
+test('ignores an empty Task Note candidate on Reload reminders', async () => {
+  await fs.appendFile(path.join(dataDirectory, 'reminders.md'), [
+    '',
+    '- [ ] Malformed Task Note [start::2099-01-04]',
+    '[note]',
+    '[/note]',
+    ''
+  ].join('\n'));
+
+  await selectView('Upcoming');
+  await reloadReminders();
+
+  await expect(window.getByText('Malformed Task Note 2099-01-04', { exact: true })).toBeVisible();
+  await expect(window.getByRole('button', { name: 'View note for Malformed Task Note' })).toHaveCount(0);
+});
+
+test('preserves a Task Note block when closing its host', async () => {
+  const noteBlock = [
+    '[note]',
+    'This note explains why the item belongs in the next release.',
+    '',
+    'It remains plain text in the dialog.',
+    '',
+    '- [ ] Checklist-looking text remains plain.',
+    '',
+    'The detail view keeps durable context available without making the compact task list difficult to scan.',
+    '',
+    'The source can keep constraints, rationale, and follow-up detail in ordinary paragraphs.',
+    '',
+    'Each reopening starts from the beginning so the reader can orient themselves without stale scroll state.',
+    '',
+    'The note remains local to the Task Document and never becomes a second persistence system.',
+    '',
+    'This final paragraph makes the detail region long enough to verify ordinary scrolling.',
+    '[/note]'
+  ].join('\n');
+
+  await selectView('Upcoming');
+  await window.getByLabel('Toggle Upcoming item').check();
+
+  await expect.poll(async () => fs.readFile(path.join(dataDirectory, 'reminders.md'), 'utf8'))
+    .toContain('- [x] Upcoming item [start::2099-01-01]');
+  assert.ok((await fs.readFile(path.join(dataDirectory, 'reminders.md'), 'utf8')).includes(noteBlock));
+});
+
 test('shows recurring anchors only in Active and no dates in Inbox', async () => {
   await expect(window.getByText('Recurring active 2000-01-01', { exact: true })).toBeVisible();
   await expect(window.getByText('Active item 2000-01-01', { exact: true })).toHaveCount(0);
@@ -203,6 +260,11 @@ test('toggles a Sub-task alone and retains its Main Task context', async () => {
 async function selectView(label) {
   await window.locator('#view-toggle').click();
   await window.locator('#view-menu').getByRole('menuitem', { name: label }).click();
+}
+
+async function reloadReminders() {
+  await window.locator('#more-actions').click();
+  await window.locator('#more-menu').getByRole('menuitem', { name: 'Reload reminders' }).click();
 }
 
 async function writeFixtureData(directory) {

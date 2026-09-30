@@ -15,6 +15,7 @@
    - 未完成和完成项、缺失/无效/重复 completion metadata；
    - 今天、未来、缺失、空和日历无效的 start；有效和无效的 week/month/workday repeat；
    - plain Main Task 的完成、Active、Upcoming、Inbox 子项，以及 legacy checkbox Main 和无效缩进；
+   - 独立 Task 和 Main Task 的有效 Task Note，以及空正文、重复 delimiter、缺少结束 delimiter、错误缩进和 Sub-task 后的无效候选；
    - 足够长的文本和足够多的项目以触发换行、滚动及空视图。
 5. 准备严格递增的 `china-workdays.json`，并分别准备无效、空和已耗尽的版本。准备有效和
    无效 JSON 的 `settings.json` 与 `state.json`。
@@ -32,6 +33,7 @@
 | 普通完成与恢复 | 切换一个普通 Task，然后在 Completed 中恢复它。 | 只修改目标 checklist 行；完成写一个当天 lowercase completion marker，恢复移除全部 lowercase completion marker；未知文本、缩进、顺序和换行不变。 |
 | 重复文本与过时引用 | 对重复文本中的一行操作；在操作前外部更改其目标行状态或位置。 | 只变更受控行；过时引用失败，绝不按文字误切换另一行。 |
 | Task tree | 在一棵 plain Main Task tree 中分别完成各个 Sub-task；检查 legacy checkbox Main。 | 只写入被点击的 Sub-task；每个视图只显示匹配子项及无 checkbox Main context；legacy checkbox Main 不形成树、不被改写。 |
+| Task Note | 在独立 Task 与 Main Task 后按零缩进 `[note]`/`[/note]` 写有效正文；尝试空正文、重复/缺少 delimiter、错误缩进和 Sub-task 候选；Reload 后打开标记并关闭或恢复 host。 | 只有有效独立 Task 或已投影的 Main Task 有标记；标记在文本后、显示日期前；阅读框按段落显示普通文本且可通过关闭按钮、backdrop 或 Escape 退出；无效候选不阻止 Reload 或出现标记；关闭/恢复 host 仅改 checkbox 行并保留有效 Note 字节不变。 |
 | start 与三种循环 | 检查 future、无效和重复 start；分别关闭 week、month、workday 循环 Task。 | 首个 lowercase start 决定视图；Upcoming 显示一个 start，普通 Active/Inbox 不显示日期；有效循环仅更新唯一 start、保持未完成，并在 Active/Upcoming 显示一次 Schedule Anchor。 |
 | 循环拒绝 | 操作重复/无效 start、无效 repeat、树内 repeat、无效或耗尽 workday。 | 不写入、不降级为普通完成；返回稳定 error code 与中文指引；关联 Task 高亮直到成功 `Reload reminders`。 |
 | Reload 范围 | 在外部编辑器中保存 reminders、workdays、settings，分别调用两个 Reload。 | 保存本身不刷新；`Reload reminders` 同时刷新 reminders/workdays；`Reload settings` 只应用设置。成功 reminder Reload 清除错误 banner 与高亮。 |

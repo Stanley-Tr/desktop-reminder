@@ -90,6 +90,41 @@ followed by one or more directly indented (one Tab or four spaces) checkbox Sub-
 Main Tasks have no checkbox and never change document state. Legacy checkbox Main syntax
 is not a tree and is not converted automatically.
 
+### Task Notes
+
+An independent checkbox Task or a plain Main Task may carry one optional Task Note. Place
+the exact, zero-indented lowercase delimiters immediately after its host:
+
+```markdown
+- [ ] Coordinate launch [start::2026-09-08]
+[note]
+Keep the decision rationale and constraints here.
+
+Blank lines create separate plain-text paragraphs.
+[/note]
+```
+
+For a Task Tree, place the note before its directly indented Sub-tasks:
+
+```markdown
+- Release
+[note]
+This context applies to the entire Task Tree.
+[/note]
+    - [ ] Ship
+```
+
+The note must contain at least one non-blank body line. Only an independent Task or a
+Main Task can host it; a Sub-task cannot. Task Note bodies are literal plain text: headings,
+checkbox-looking lines, metadata, links, and other Markdown are neither interpreted nor
+interactive. Empty, duplicate, indented, or unclosed note candidates are ignored without
+changing the document or blocking reload.
+
+After saving the Task Document, choose `Reload reminders`. A compact marker appears after
+the eligible host text and before its displayed date; selecting it opens the note in the
+card. Closing or restoring a checkbox Task changes only its Task line, leaving an adjacent
+valid Task Note byte-for-byte intact.
+
 When a Checkbox marks an item complete, the app appends
 `[completion::YYYY-MM-DD]` using the local Windows date. This inline metadata is
 hidden from the card. Restoring an item removes all lowercase
