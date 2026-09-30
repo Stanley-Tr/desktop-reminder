@@ -64,6 +64,111 @@ test('renders Upcoming source order with exactly one inline start date per task'
   ]);
 });
 
+test('renders a Task Note marker between a Task title and its displayed date', async () => {
+  await selectView('Upcoming');
+  const upcomingItem = window.locator('.reminder-item').filter({ hasText: 'Upcoming item' });
+
+  await expect(upcomingItem.getByRole('button', { name: 'View note for Upcoming item' })).toBeVisible();
+  await expect(
+    upcomingItem.locator(
+      '.reminder-item-label + .task-note-trigger + .reminder-item-date-label > .reminder-schedule-anchor'
+    )
+  ).toHaveCount(1);
+  await expect(window.locator('.reminder-item.sub-task .task-note-trigger')).toHaveCount(0);
+  await selectView('Inbox');
+  await expect(window.getByRole('button', { name: 'View note for Inbox item' })).toHaveCount(0);
+});
+
+test('keeps a displayed schedule anchor clickable for a Task without a Task Note', async () => {
+  await selectView('Upcoming');
+  const recurringItem = window.locator('.reminder-item').filter({ hasText: 'Upcoming recurring' });
+
+  await recurringItem.locator('.reminder-schedule-anchor').click();
+
+  await expect(recurringItem).toHaveText('Upcoming recurring 2099-01-09');
+});
+
+test('opens a Task Note dialog without changing its Task', async () => {
+  await selectView('Upcoming');
+  const marker = window.getByRole('button', { name: 'View note for Upcoming item' });
+  const sourceBeforeOpening = await fs.readFile(path.join(dataDirectory, 'reminders.md'), 'utf8');
+  await expect(window.getByRole('dialog')).toHaveCount(0);
+
+  await marker.click();
+
+  const dialog = window.getByRole('dialog', { name: 'Upcoming item' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText('This note explains why the item belongs in the next release.');
+  await expect(dialog).toContainText('It remains plain text in the dialog.');
+  await expect(dialog).toContainText('- [ ] Checklist-looking text remains plain.');
+  await expect(dialog.locator('input')).toHaveCount(0);
+  await expect(window.getByLabel('Toggle Upcoming item')).not.toBeChecked();
+  assert.equal(await fs.readFile(path.join(dataDirectory, 'reminders.md'), 'utf8'), sourceBeforeOpening);
+
+  await dialog.getByRole('button', { name: 'Close task note' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(marker).toBeFocused();
+});
+
+test('closes a Task Note dialog from its backdrop and restarts its scroll position', async () => {
+  await selectView('Upcoming');
+  const marker = window.getByRole('button', { name: 'View note for Upcoming item' });
+
+  await marker.click();
+
+  const dialog = window.getByRole('dialog', { name: 'Upcoming item' });
+  const dialogContent = dialog.locator('.task-note-dialog-content');
+  await dialogContent.evaluate((element) => { element.scrollTop = element.scrollHeight; });
+  await expect.poll(() => dialogContent.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+  await window.locator('.task-note-dialog-backdrop').click({ position: { x: 20, y: 20 } });
+  await expect(dialog).toHaveCount(0);
+  await expect(marker).toBeFocused();
+
+  await marker.click();
+  await expect(
+    window.getByRole('dialog', { name: 'Upcoming item' }).locator('.task-note-dialog-content')
+      .evaluate((element) => element.scrollTop)
+  ).resolves.toBe(0);
+});
+
+test('keeps keyboard focus in a Task Note dialog and restores it on Escape', async () => {
+  await selectView('Upcoming');
+  const marker = window.getByRole('button', { name: 'View note for Upcoming item' });
+
+  await marker.click();
+
+  const dialog = window.getByRole('dialog', { name: 'Upcoming item' });
+  const closeButton = dialog.getByRole('button', { name: 'Close task note' });
+  await expect(closeButton).toBeFocused();
+  await window.keyboard.press('Tab');
+  await expect(closeButton).toBeFocused();
+  await window.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(marker).toBeFocused();
+});
+
+test('renders a Task Note marker for visible Main Task context only', async () => {
+  const project = window.locator('.reminder-item.main-task').filter({ hasText: 'Project' });
+
+  await expect(project.getByRole('button', { name: 'View note for Project' })).toBeVisible();
+  await expect(project.locator('input')).toHaveCount(0);
+  await expect(window.locator('.reminder-item.sub-task .task-note-trigger')).toHaveCount(0);
+});
+
+test('opens the Task Note attached to a visible Main Task', async () => {
+  const marker = window.getByRole('button', { name: 'View note for Project' });
+
+  await marker.click();
+
+  const dialog = window.getByRole('dialog', { name: 'Project' });
+  await expect(dialog).toContainText('This note describes the Project context.');
+  await expect(dialog.locator('input')).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Close task note' }).click();
+
+  await selectView('Inbox');
+  await expect(window.getByText('Project', { exact: true })).toHaveCount(0);
+});
+
 test('shows recurring anchors only in Active and no dates in Inbox', async () => {
   await expect(window.getByText('Recurring active 2000-01-01', { exact: true })).toBeVisible();
   await expect(window.getByText('Active item 2000-01-01', { exact: true })).toHaveCount(0);
@@ -106,9 +211,29 @@ async function writeFixtureData(directory) {
     '- [ ] Active item [start::2000-01-01]',
     '- [ ] Recurring active [start::2000-01-01] [repeat::week]',
     '- [ ] Upcoming item [start::2099-01-01]',
+    '[note]',
+    'This note explains why the item belongs in the next release.',
+    '',
+    'It remains plain text in the dialog.',
+    '',
+    '- [ ] Checklist-looking text remains plain.',
+    '',
+    'The detail view keeps durable context available without making the compact task list difficult to scan.',
+    '',
+    'The source can keep constraints, rationale, and follow-up detail in ordinary paragraphs.',
+    '',
+    'Each reopening starts from the beginning so the reader can orient themselves without stale scroll state.',
+    '',
+    'The note remains local to the Task Document and never becomes a second persistence system.',
+    '',
+    'This final paragraph makes the detail region long enough to verify ordinary scrolling.',
+    '[/note]',
     '- [ ] Upcoming recurring [start::2099-01-02] [repeat::week]',
     '- [ ] Inbox item [start::invalid]',
     '- Project',
+    '[note]',
+    'This note describes the Project context.',
+    '[/note]',
     '    - [ ] Ready child [start::2000-01-01]',
     '    - [ ] Future child [start::2099-01-03]',
     '- [x] Completed item [completion::2026-08-04]',

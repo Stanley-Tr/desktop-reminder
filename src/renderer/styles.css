@@ -140,7 +140,9 @@ body {
 
 .operation-error button:focus-visible,
 .card-control:focus-visible,
-.reminder-item input:focus-visible {
+.reminder-item input:focus-visible,
+.task-note-trigger:focus-visible,
+.task-note-dialog-close:focus-visible {
   outline: 3px solid var(--focus-ring);
   outline-offset: 2px;
 }
@@ -355,6 +357,164 @@ section:not(.empty-state) h2::after {
 .reminder-item > .reminder-item-text {
   min-width: 0;
   user-select: text;
+}
+
+.reminder-item-label,
+.reminder-item-date-label {
+  cursor: pointer;
+}
+
+.task-note-trigger {
+  display: inline-grid;
+  width: 18px;
+  height: 18px;
+  place-items: center;
+  margin-left: 4px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  color: #176da8;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  line-height: 1;
+  vertical-align: -0.19em;
+  -webkit-app-region: no-drag;
+}
+
+.task-note-trigger:hover,
+.task-note-trigger:active {
+  background: #dceffc;
+}
+
+.task-note-trigger svg {
+  width: 10px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.35;
+}
+
+.task-note-dialog-backdrop {
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: var(--outer-padding);
+  border-radius: inherit;
+  background: rgba(31, 66, 93, 0.23);
+  -webkit-app-region: no-drag;
+}
+
+.task-note-dialog {
+  width: min(100%, 336px);
+  max-height: calc(100% - 12px);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  overflow: hidden;
+  margin: 0;
+  border: 1px solid rgba(255, 255, 255, 0.94);
+  border-radius: 14px;
+  background: #ffffff;
+  box-shadow: 0 14px 30px rgba(31, 45, 62, 0.24), 0 3px 8px rgba(31, 45, 62, 0.14);
+  -webkit-app-region: no-drag;
+}
+
+.task-note-dialog-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  padding: 15px 14px 12px 16px;
+  border-bottom: 1px solid #d9eaf3;
+}
+
+.task-note-dialog-heading {
+  min-width: 0;
+}
+
+.task-note-dialog-title {
+  display: block;
+  margin: 0;
+  color: #193e57;
+  font-size: 15px;
+  font-weight: 750;
+  letter-spacing: -0.01em;
+  line-height: 1.35;
+}
+
+.task-note-dialog-title::after {
+  content: none;
+}
+
+.task-note-dialog-description {
+  margin: 3px 0 0;
+  color: #5c788b;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.task-note-dialog-close {
+  display: inline-grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  color: #176da8;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  -webkit-app-region: no-drag;
+}
+
+.task-note-dialog-close:hover,
+.task-note-dialog-close:active {
+  background: #dceffc;
+}
+
+.task-note-dialog-close svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+
+.task-note-dialog-content {
+  min-height: 0;
+  overflow: auto;
+  padding: 15px 16px 19px;
+  scrollbar-color: rgba(74, 91, 113, 0.38) transparent;
+  scrollbar-width: thin;
+}
+
+.task-note-dialog-content::-webkit-scrollbar {
+  width: 8px;
+}
+
+.task-note-dialog-content::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: rgba(74, 91, 113, 0.48);
+  background-clip: padding-box;
+}
+
+.task-note-dialog-paragraph {
+  margin: 0;
+  color: #28485d;
+  font-size: 14px;
+  line-height: 1.62;
+  white-space: pre-wrap;
+}
+
+.task-note-dialog-paragraph + .task-note-dialog-paragraph {
+  margin-top: 12px;
 }
 
 .reminder-schedule-anchor {

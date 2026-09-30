@@ -12,10 +12,15 @@ const moreMenu = document.querySelector('#more-menu');
 const operationError = document.querySelector('#operation-error');
 const operationErrorMessage = document.querySelector('#operation-error-message');
 const dismissOperationErrorButton = document.querySelector('#dismiss-operation-error');
+const card = document.querySelector('#card');
 let currentView = 'active';
 let operationErrorReference = null;
 let completedGrouping = 'date';
 let reminderRequestVersion = 0;
+let reminderInputId = 0;
+let taskNoteDialog = null;
+let taskNoteTrigger = null;
+let taskNoteDialogTitleId = 0;
 const views = [
   { value: 'active', label: 'Active' },
   { value: 'completed', label: 'Completed' },
@@ -140,7 +145,15 @@ document.addEventListener('click', (event) => {
 });
 
 document.addEventListener('keydown', (event) => {
+  if (event.key === 'Tab' && taskNoteDialog) {
+    keepTaskNoteFocus(event);
+    return;
+  }
   if (event.key === 'Escape') {
+    if (closeTaskNoteDialog()) {
+      event.preventDefault();
+      return;
+    }
     closeMenus();
   }
 });
@@ -167,7 +180,9 @@ async function loadReminders() {
 }
 
 function renderReminders(reminderView) {
+  closeTaskNoteDialog({ restoreFocus: false });
   content.replaceChildren();
+  reminderInputId = 0;
 
   for (const item of reminderView.ungroupedItems) {
     content.append(createReminderItem(item));
@@ -258,7 +273,7 @@ function closeMenus() {
 
 function createReminderItem(item) {
   const isMainTask = item.taskType === 'main-task';
-  const container = document.createElement(isMainTask ? 'div' : 'label');
+  const container = document.createElement('div');
   container.className = `reminder-item${item.taskType ? ` ${item.taskType}` : ''}`;
   if (!isMainTask) {
     container.title = item.reference.taskDocumentName;
@@ -269,15 +284,19 @@ function createReminderItem(item) {
 
   const text = document.createElement('span');
   text.className = 'reminder-item-text';
-  text.textContent = item.text;
 
   if (isMainTask) {
+    text.textContent = item.text;
+    if (hasTaskNote(item)) {
+      text.append(createTaskNoteTrigger(item));
+    }
     container.append(text);
     return container;
   }
 
   const checkbox = document.createElement('input');
   checkbox.type = 'checkbox';
+  checkbox.id = `reminder-checkbox-${++reminderInputId}`;
   checkbox.checked = item.completed;
   checkbox.setAttribute('aria-label', `Toggle ${item.text}`);
   checkbox.addEventListener('change', async () => {
@@ -291,15 +310,165 @@ function createReminderItem(item) {
     renderMutationResult(requestVersion, reminderView);
   });
 
+  const label = document.createElement('label');
+  label.className = 'reminder-item-label';
+  label.htmlFor = checkbox.id;
+  label.textContent = item.text;
+  text.append(label);
+  if (hasTaskNote(item)) {
+    text.append(createTaskNoteTrigger(item));
+  }
+
   const date = item.displayDate || item.scheduleAnchor;
   if (date) {
     const displayedDate = document.createElement('span');
     displayedDate.className = 'reminder-schedule-anchor';
     displayedDate.textContent = date;
-    text.append(document.createTextNode(' '), displayedDate);
+    const dateLabel = document.createElement('label');
+    dateLabel.className = 'reminder-item-date-label';
+    dateLabel.htmlFor = checkbox.id;
+    dateLabel.append(document.createTextNode(' '), displayedDate);
+    text.append(dateLabel);
   }
   container.append(checkbox, text);
   return container;
+}
+
+function hasTaskNote(item) {
+  return item.taskType !== 'sub-task'
+    && Array.isArray(item.note?.paragraphs)
+    && item.note.paragraphs.length > 0
+    && item.note.paragraphs.every((paragraph) => typeof paragraph === 'string');
+}
+
+function createTaskNoteTrigger(item) {
+  const trigger = document.createElement('button');
+  trigger.className = 'task-note-trigger';
+  trigger.type = 'button';
+  trigger.title = 'View task note';
+  trigger.setAttribute('aria-label', `View note for ${item.text}`);
+  trigger.addEventListener('click', (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    openTaskNoteDialog(item, trigger);
+  });
+
+  const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  icon.setAttribute('aria-hidden', 'true');
+  icon.setAttribute('viewBox', '0 0 12 14');
+  const page = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  page.setAttribute('d', 'M2 1.5h5L10 4.5v8H2z');
+  const fold = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  fold.setAttribute('d', 'M7 1.5v3h3');
+  icon.append(page, fold);
+  trigger.append(icon);
+  return trigger;
+}
+
+function openTaskNoteDialog(item, trigger) {
+  closeTaskNoteDialog({ restoreFocus: false });
+
+  const backdrop = document.createElement('div');
+  backdrop.className = 'task-note-dialog-backdrop';
+  backdrop.addEventListener('click', (event) => {
+    if (event.target === backdrop) {
+      closeTaskNoteDialog();
+    }
+  });
+
+  const dialog = document.createElement('section');
+  dialog.className = 'task-note-dialog';
+  dialog.setAttribute('role', 'dialog');
+  dialog.setAttribute('aria-modal', 'true');
+  const titleId = `task-note-dialog-title-${++taskNoteDialogTitleId}`;
+  dialog.setAttribute('aria-labelledby', titleId);
+
+  const header = document.createElement('header');
+  header.className = 'task-note-dialog-header';
+  const heading = document.createElement('div');
+  heading.className = 'task-note-dialog-heading';
+  const title = document.createElement('h2');
+  title.className = 'task-note-dialog-title';
+  title.id = titleId;
+  title.textContent = item.text;
+  const description = document.createElement('p');
+  description.className = 'task-note-dialog-description';
+  description.textContent = 'Task Note';
+  heading.append(title, description);
+
+  const closeButton = document.createElement('button');
+  closeButton.className = 'task-note-dialog-close';
+  closeButton.type = 'button';
+  closeButton.setAttribute('aria-label', 'Close task note');
+  closeButton.append(createTaskNoteCloseIcon());
+  closeButton.addEventListener('click', closeTaskNoteDialog);
+  header.append(heading, closeButton);
+
+  const dialogContent = document.createElement('article');
+  dialogContent.className = 'task-note-dialog-content';
+  for (const paragraphText of item.note.paragraphs) {
+    const paragraph = document.createElement('p');
+    paragraph.className = 'task-note-dialog-paragraph';
+    paragraph.textContent = paragraphText;
+    dialogContent.append(paragraph);
+  }
+  dialogContent.scrollTop = 0;
+
+  dialog.append(header, dialogContent);
+  backdrop.append(dialog);
+  card.append(backdrop);
+  taskNoteDialog = backdrop;
+  taskNoteTrigger = trigger;
+  closeButton.focus();
+}
+
+function closeTaskNoteDialog({ restoreFocus = true } = {}) {
+  if (!taskNoteDialog) {
+    return false;
+  }
+
+  const trigger = taskNoteTrigger;
+  taskNoteDialog.remove();
+  taskNoteDialog = null;
+  taskNoteTrigger = null;
+  if (restoreFocus && trigger?.isConnected) {
+    trigger.focus();
+  }
+  return true;
+}
+
+function keepTaskNoteFocus(event) {
+  const focusable = [...taskNoteDialog.querySelectorAll(
+    'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+  )].filter((element) => element.tabIndex >= 0);
+  if (focusable.length === 0) {
+    event.preventDefault();
+    return;
+  }
+
+  const first = focusable[0];
+  const last = focusable.at(-1);
+  const activeElement = document.activeElement;
+  const focusIsOutsideDialog = !taskNoteDialog.contains(activeElement);
+  if (focusIsOutsideDialog || (!event.shiftKey && activeElement === last)) {
+    event.preventDefault();
+    first.focus();
+  } else if (event.shiftKey && activeElement === first) {
+    event.preventDefault();
+    last.focus();
+  }
+}
+
+function createTaskNoteCloseIcon() {
+  const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  icon.setAttribute('aria-hidden', 'true');
+  icon.setAttribute('viewBox', '0 0 24 24');
+  for (const pathData of ['m7 7 10 10', 'm17 7-10 10']) {
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', pathData);
+    icon.append(path);
+  }
+  return icon;
 }
 
 function createEmptyState() {
