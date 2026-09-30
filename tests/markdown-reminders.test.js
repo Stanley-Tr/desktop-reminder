@@ -7,6 +7,156 @@ const {
   toggleReminder
 } = require('../src/domain/markdown-reminders');
 
+test('attaches a valid Task Note to an independent Task without parsing its plain text as Tasks', () => {
+  const document = parseReminders([
+    '- [ ] Complete technical-sharing outline',
+    '[note]',
+    'Record the purpose',
+    'and intended audience.',
+    '',
+    '- [ ] This is plain Task Note text',
+    '[/note]',
+    '- [ ] Follow up'
+  ].join('\n'));
+
+  assert.deepEqual(document.items.map(({ text, note }) => ({ text, note })), [
+    {
+      text: 'Complete technical-sharing outline',
+      note: {
+        paragraphs: [
+          'Record the purpose\nand intended audience.',
+          '- [ ] This is plain Task Note text'
+        ]
+      }
+    },
+    { text: 'Follow up', note: undefined }
+  ]);
+});
+
+test('attaches a valid Task Note to a Main Task before its direct Sub-tasks', () => {
+  const document = parseReminders([
+    '## Study',
+    '- Graduation project',
+    '[note]',
+    'This note describes the whole Task Tree.',
+    '',
+    'It is not attached to either Sub-task.',
+    '[/note]',
+    '    - [ ] Define the research question',
+    '    - [ ] Collect validation data'
+  ].join('\n'));
+
+  assert.deepEqual(document.taskTrees.map((tree) => ({
+    main: tree.main,
+    children: tree.children.map((child) => child.text)
+  })), [{
+    main: {
+      group: 'Study',
+      text: 'Graduation project',
+      note: {
+        paragraphs: [
+          'This note describes the whole Task Tree.',
+          'It is not attached to either Sub-task.'
+        ]
+      }
+    },
+    children: ['Define the research question', 'Collect validation data']
+  }]);
+});
+
+test('projects a Main Task Note with its visible Sub-task', () => {
+  const document = parseReminders([
+    '- Graduation project',
+    '[note]',
+    'This describes the whole Task Tree.',
+    '[/note]',
+    '    - [ ] Define the research question'
+  ].join('\n'));
+
+  assert.deepEqual(
+    getRemindersForView(document, 'inbox', '2026-09-30').ungroupedItems.map(({ text, taskType, note }) => (
+      { text, taskType, note }
+    )),
+    [
+      {
+        text: 'Graduation project',
+        taskType: 'main-task',
+        note: { paragraphs: ['This describes the whole Task Tree.'] }
+      },
+      { text: 'Define the research question', taskType: 'sub-task', note: undefined }
+    ]
+  );
+});
+
+test('keeps headings inside valid Task Notes out of Main Task grouping', () => {
+  const document = parseReminders([
+    '## Work',
+    '- [ ] Preserve the current group',
+    '[note]',
+    '## This is plain Task Note text',
+    '[/note]',
+    '- Project',
+    '    - [ ] Ship'
+  ].join('\n'));
+
+  assert.equal(document.taskTrees[0].main.group, 'Work');
+});
+
+test('rejects a duplicate Task Note delimiter without attaching a note', () => {
+  const document = parseReminders([
+    '- [ ] Plan the release',
+    '[note]',
+    'Keep the original scope.',
+    '[note]',
+    'This is a duplicate note attempt.',
+    '[/note]'
+  ].join('\n'));
+
+  assert.equal(Object.hasOwn(document.items[0], 'note'), false);
+});
+
+test('does not create a Task Tree from Main Task syntax inside a valid Task Note', () => {
+  const document = parseReminders([
+    '- [ ] Preserve context',
+    '[note]',
+    '- This is plain Task Note text',
+    '    - [ ] This is also plain Task Note text',
+    '[/note]'
+  ].join('\n'));
+
+  assert.deepEqual(document.taskTrees, []);
+});
+
+test('leaves invalid Task Note candidates subject to normal Task parsing', () => {
+  const document = parseReminders([
+    '- [ ] Empty Task Note',
+    '[note]',
+    '[/note]',
+    '- Project',
+    '    - [ ] Sub-task',
+    '[note]',
+    '- [ ] Still an independent Task',
+    '[/note]',
+    '- [ ] Indented delimiter',
+    '  [note]',
+    '- [ ] Still parsed normally',
+    '  [/note]',
+    '- [ ] Missing closing delimiter',
+    '[note]',
+    '- [ ] Still parsed after the missing delimiter'
+  ].join('\n'));
+
+  assert.deepEqual(document.items.map((item) => [item.text, Object.hasOwn(item, 'note')]), [
+    ['Empty Task Note', false],
+    ['Sub-task', false],
+    ['Still an independent Task', false],
+    ['Indented delimiter', false],
+    ['Still parsed normally', false],
+    ['Missing closing delimiter', false],
+    ['Still parsed after the missing delimiter', false]
+  ]);
+});
+
 test('recognizes plain Main Tasks only when they own contiguous direct checkbox Sub-tasks', () => {
   const document = parseReminders([
     '- Release',
@@ -133,6 +283,37 @@ test('toggles only the referenced Sub-task and never rewrites legacy checkbox Ma
       '- [ ] Legacy',
       '    - [ ] Independent'
     ].join('\r\n')
+  );
+});
+
+test('preserves an adjacent valid Task Note when closing its host', () => {
+  const source = [
+    '- [ ] Complete technical-sharing outline [start::2026-09-08]',
+    '[note]',
+    'Record the purpose and intended audience.',
+    '',
+    '- [ ] This remains plain Task Note text',
+    '[/note]'
+  ].join('\r\n');
+  const document = parseReminders(source);
+  const closedMarkdown = toggleReminder(document, document.items[0].reference, '2026-09-08');
+  const restoredDocument = parseReminders(closedMarkdown);
+  const restoredMarkdown = toggleReminder(
+    restoredDocument,
+    restoredDocument.items[0].reference,
+    '2026-09-08'
+  );
+
+  assert.deepEqual(
+    [closedMarkdown, restoredMarkdown],
+    [[
+      '- [x] Complete technical-sharing outline [start::2026-09-08] [completion::2026-09-08]',
+      '[note]',
+      'Record the purpose and intended audience.',
+      '',
+      '- [ ] This remains plain Task Note text',
+      '[/note]'
+    ].join('\r\n'), source]
   );
 });
 

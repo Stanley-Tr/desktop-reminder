@@ -1,10 +1,32 @@
 function parseReminders(markdown) {
   const lines = splitLines(markdown);
+  const noteCandidates = findTaskNoteCandidates(lines);
+  const provisionalTaskTreeDescriptors = findTaskTreeDescriptors(lines, noteCandidates);
+  const provisionalChildLineNumbers = new Set(provisionalTaskTreeDescriptors.flatMap((tree) => (
+    tree.childLineIndexes.map((lineIndex) => lineIndex + 1)
+  )));
+  const { notesByHostLineIndex, suppressedLineIndexes } = selectValidTaskNotes(
+    lines,
+    noteCandidates,
+    provisionalTaskTreeDescriptors,
+    provisionalChildLineNumbers
+  );
+  const taskTreeDescriptors = provisionalTaskTreeDescriptors.filter((tree) => (
+    !suppressedLineIndexes.has(tree.mainLineIndex)
+    && tree.childLineIndexes.every((lineIndex) => !suppressedLineIndexes.has(lineIndex))
+  ));
+  const childLineNumbers = new Set(taskTreeDescriptors.flatMap((tree) => (
+    tree.childLineIndexes.map((lineIndex) => lineIndex + 1)
+  )));
   const items = [];
   const itemsByLineNumber = new Map();
   let currentGroup = null;
 
   lines.forEach((line, index) => {
+    if (suppressedLineIndexes.has(index)) {
+      return;
+    }
+
     const groupMatch = /^## (.*)$/.exec(line.content);
     if (groupMatch) {
       currentGroup = groupMatch[1];
@@ -26,35 +48,142 @@ function parseReminders(markdown) {
       completed: itemMatch[2].toLowerCase() === 'x',
       startDate: extractStartDate(itemMatch[3])
     };
+    const note = notesByHostLineIndex.get(index);
+    if (note) {
+      item.note = note;
+    }
     items.push(item);
     itemsByLineNumber.set(index + 1, item);
   });
 
+  const taskTrees = taskTreeDescriptors.map((tree) => {
+    const main = {
+      group: currentGroupAt(lines, tree.mainLineIndex, suppressedLineIndexes),
+      text: tree.text
+    };
+    const note = notesByHostLineIndex.get(tree.mainLineIndex);
+    if (note) {
+      main.note = note;
+    }
+    return {
+      main,
+      children: tree.childLineIndexes.map((lineIndex) => itemsByLineNumber.get(lineIndex + 1))
+    };
+  });
+
+  return { lines, items, taskTrees, childLineNumbers };
+}
+
+function findTaskNoteCandidates(lines) {
+  const candidates = new Map();
+
+  lines.forEach((line, hostLineIndex) => {
+    if (!isPotentialNoteHost(line.content) || lines[hostLineIndex + 1]?.content !== '[note]') {
+      return;
+    }
+
+    let closingLineIndex = hostLineIndex + 2;
+    while (closingLineIndex < lines.length && lines[closingLineIndex].content !== '[/note]') {
+      if (lines[closingLineIndex].content === '[note]') {
+        return;
+      }
+      closingLineIndex += 1;
+    }
+    if (closingLineIndex === lines.length) {
+      return;
+    }
+
+    const paragraphs = parseNoteParagraphs(lines.slice(hostLineIndex + 2, closingLineIndex));
+    if (paragraphs.length === 0) {
+      return;
+    }
+
+    candidates.set(hostLineIndex, {
+      closingLineIndex,
+      note: { paragraphs }
+    });
+  });
+
+  return candidates;
+}
+
+function findTaskTreeDescriptors(lines, noteCandidates) {
   const taskTrees = [];
-  const childLineNumbers = new Set();
-  lines.forEach((line, index) => {
+
+  lines.forEach((line, mainLineIndex) => {
     const mainMatch = /^- (?!\[[ xX]\] )(.*)$/.exec(line.content);
     if (!mainMatch) {
       return;
     }
 
-    const children = [];
-    let childIndex = index + 1;
-    while (childIndex < lines.length && /^(?:\t| {4})- \[[ xX]\] /.test(lines[childIndex].content)) {
-      const child = itemsByLineNumber.get(childIndex + 1);
-      children.push(child);
-      childLineNumbers.add(childIndex + 1);
-      childIndex += 1;
+    const noteCandidate = noteCandidates.get(mainLineIndex);
+    const childLineIndexes = [];
+    let childLineIndex = noteCandidate ? noteCandidate.closingLineIndex + 1 : mainLineIndex + 1;
+    while (childLineIndex < lines.length && isDirectSubTask(lines[childLineIndex].content)) {
+      childLineIndexes.push(childLineIndex);
+      childLineIndex += 1;
     }
-    if (children.length > 0) {
+    if (childLineIndexes.length > 0) {
       taskTrees.push({
-        main: { group: currentGroupAt(lines, index), text: mainMatch[1] },
-        children
+        mainLineIndex,
+        text: mainMatch[1],
+        childLineIndexes
       });
     }
   });
 
-  return { lines, items, taskTrees, childLineNumbers };
+  return taskTrees;
+}
+
+function selectValidTaskNotes(lines, noteCandidates, taskTreeDescriptors, childLineNumbers) {
+  const mainLineIndexes = new Set(taskTreeDescriptors.map((tree) => tree.mainLineIndex));
+  const notesByHostLineIndex = new Map();
+  const suppressedLineIndexes = new Set();
+
+  for (const [hostLineIndex, candidate] of noteCandidates) {
+    if (mainLineIndexes.has(hostLineIndex)
+      || (isCheckboxTask(lines[hostLineIndex].content) && !childLineNumbers.has(hostLineIndex + 1))) {
+      notesByHostLineIndex.set(hostLineIndex, candidate.note);
+      for (let lineIndex = hostLineIndex + 1; lineIndex <= candidate.closingLineIndex; lineIndex += 1) {
+        suppressedLineIndexes.add(lineIndex);
+      }
+    }
+  }
+
+  return { notesByHostLineIndex, suppressedLineIndexes };
+}
+
+function isPotentialNoteHost(line) {
+  return isCheckboxTask(line) || /^- (?!\[[ xX]\] )(.*)$/.test(line);
+}
+
+function isCheckboxTask(line) {
+  return /^(\s*)- \[[ xX]\] /.test(line);
+}
+
+function isDirectSubTask(line) {
+  return /^(?:\t| {4})- \[[ xX]\] /.test(line);
+}
+
+function parseNoteParagraphs(lines) {
+  const paragraphs = [];
+  let paragraphLines = [];
+
+  for (const line of lines) {
+    if (line.content.trim() === '') {
+      if (paragraphLines.length > 0) {
+        paragraphs.push(paragraphLines.join('\n'));
+        paragraphLines = [];
+      }
+      continue;
+    }
+    paragraphLines.push(line.content);
+  }
+  if (paragraphLines.length > 0) {
+    paragraphs.push(paragraphLines.join('\n'));
+  }
+
+  return paragraphs;
 }
 
 function getRemindersForView(document, view, today, completedGrouping = 'date') {
@@ -389,8 +518,11 @@ function serializeLines(lines) {
   return lines.map((line) => `${line.content}${line.ending}`).join('');
 }
 
-function currentGroupAt(lines, index) {
+function currentGroupAt(lines, index, suppressedLineIndexes) {
   for (let cursor = index; cursor >= 0; cursor -= 1) {
+    if (suppressedLineIndexes?.has(cursor)) {
+      continue;
+    }
     const match = /^## (.*)$/.exec(lines[cursor].content);
     if (match) {
       return match[1];
