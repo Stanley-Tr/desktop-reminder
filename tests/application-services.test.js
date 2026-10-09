@@ -43,6 +43,26 @@ test('returns persisted view after a successful Task toggle', async () => {
   assert.deepEqual(result.ungroupedItems.map((item) => item.text), []);
 });
 
+test('reports an invalid workday count before an unavailable Workday Schedule', async () => {
+  const repository = createReminderRepository('- [ ] Report [start::2026-10-01] [repeat::workday:0]');
+  const service = new ReminderService(
+    repository,
+    () => new Date(2026, 9, 1),
+    { async read() { throw new Error('schedule unavailable'); } }
+  );
+  const originalError = console.error;
+  console.error = () => {};
+  try {
+    const active = await service.load('active');
+    const result = await service.toggle('active', active.ungroupedItems[0].reference);
+
+    assert.equal(result.operationErrorCode, 'RECURRENCE_REPEAT_MARKER_INVALID');
+    assert.equal(repository.content, '- [ ] Report [start::2026-10-01] [repeat::workday:0]');
+  } finally {
+    console.error = originalError;
+  }
+});
+
 test('orders combined Completed date groups newest first and undated last', async () => {
   const service = new ReminderService(createTaskDocumentRepository([
     { name: 'one.md', markdown: '- [x] Earlier [completion::2026-08-24]' },

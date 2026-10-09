@@ -382,7 +382,8 @@ function validateChinaWorkdays(workdays) {
 function getNextRecurringDate(startDate, repeat, workdays) {
   const workdayCount = getWorkdayCount(repeat);
   if (workdayCount !== null) {
-    const laterWorkdays = validateChinaWorkdays(workdays).filter((workday) => workday > startDate);
+    const suppliedWorkdays = typeof workdays === 'function' ? workdays() : workdays;
+    const laterWorkdays = validateChinaWorkdays(suppliedWorkdays).filter((workday) => workday > startDate);
     if (laterWorkdays.length < workdayCount) {
       throw new RecurrenceError('WORKDAY_SCHEDULE_EXHAUSTED');
     }

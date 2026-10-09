@@ -53,7 +53,7 @@ class ReminderService {
     try {
       document = parseReminders(await readTaskDocument(this.reminderRepository, reference));
       const updatedMarkdown = hasRepeatMarker(document, reference) && !reference.expectedCompleted
-        ? toggleRecurringReminder(document, reference, this.getWorkdaysForToggle())
+        ? toggleRecurringReminder(document, reference, () => this.getWorkdaysForToggle())
         : toggleReminder(document, reference, formatLocalDate(this.now()));
       await writeTaskDocument(this.reminderRepository, reference, updatedMarkdown);
     } catch (error) {
