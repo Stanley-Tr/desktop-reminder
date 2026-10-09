@@ -1,5 +1,6 @@
 node_modules/
 .handoffs/
+.github/
 data/tasks/
 data/settings.json
 test-results/
