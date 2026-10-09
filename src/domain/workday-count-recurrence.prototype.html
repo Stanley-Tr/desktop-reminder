@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>原型：每 N 个工作日</title>
+<style>
+  :root { color-scheme: light; font-family: "Microsoft YaHei UI", system-ui, sans-serif; color: #172033; background: #f3f6fb; }
+  body { max-width: 900px; margin: 0 auto; padding: 32px 20px 56px; }
+  h1 { margin: 0 0 8px; } h2 { font-size: 1.1rem; margin-top: 28px; }
+  .intro, .panel, .walkthrough { background: #fff; border: 1px solid #d8e1ef; border-radius: 12px; padding: 20px; box-shadow: 0 4px 16px #1a31500d; }
+  .intro { border-left: 5px solid #2667c9; } .grid { display: grid; grid-template-columns: 180px 1fr; gap: 10px 18px; }
+  .label { color: #536176; } code, output { font-family: Consolas, monospace; }
+  output { background: #eef4ff; padding: 3px 6px; border-radius: 4px; }
+  button { border: 1px solid #b9c8df; border-radius: 7px; background: #fff; color: #172033; cursor: pointer; padding: 8px 11px; font: inherit; }
+  button:hover, button.active { background: #e7f0ff; border-color: #2667c9; }
+  .buttons { display: flex; flex-wrap: wrap; gap: 8px; } .walkthrough { margin-top: 10px; }
+  .tabs { display: flex; gap: 8px; flex-wrap: wrap; } .steps { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .status { margin-top: 14px; padding: 10px; border-radius: 7px; background: #f5f7fa; }
+  .error { background: #fff0f0; color: #a22a2a; } .success { background: #edf9f0; color: #146a32; }
+  .muted { color: #536176; }
+</style>
+<body>
+  <h1>每 N 个工作日循环：逻辑原型</h1>
+  <p class="intro">问题：关闭循环 Task 时，<code>[repeat::workday:N]</code> 是否从既有开始日期起，推进到第 N 个后续工作日？此原型不读写文件；可操作状态来检验正常、逾期、耗尽与非法计数。</p>
+
+  <h2>当前状态</h2>
+  <section class="panel">
+    <div class="grid" id="state"></div>
+    <div class="status" id="status"></div>
+  </section>
+
+  <h2>自由操作</h2>
+  <div class="buttons">
+    <button data-action="reset">重置</button>
+    <button data-action="count" data-value="1">设为 <code>workday:1</code></button>
+    <button data-action="count" data-value="3">设为 <code>workday:3</code></button>
+    <button data-action="count" data-value="1.5">设为非法 <code>workday:1.5</code></button>
+    <button data-action="anchor" data-value="2026-10-01">锚点 2026-10-01</button>
+    <button data-action="anchor" data-value="2026-09-20">逾期锚点 2026-09-20</button>
+    <button data-action="schedule" data-value="full">完整工作日表</button>
+    <button data-action="schedule" data-value="short">不足工作日表</button>
+    <button data-action="close">关闭 Task</button>
+  </div>
+
+  <h2>引导场景</h2>
+  <div class="tabs" id="tabs"></div>
+  <section class="walkthrough">
+    <strong id="scenario-title"></strong>
+    <p class="muted" id="scenario-description"></p>
+    <div class="steps" id="steps"></div>
+  </section>
+
+<script>
+  // Portable pure logic. Production code may lift this module, not this HTML shell.
+  const recurrence = {
+    parseCount(value) {
+      return /^[1-9]\d*$/.test(String(value)) ? Number(value) : null;
+    },
+    advance(anchor, countValue, schedule) {
+      const count = this.parseCount(countValue);
+      if (count === null) return { error: "计数必须是正整数。", nextAnchor: anchor };
+      const laterWorkdays = schedule.filter((date) => date > anchor);
+      if (laterWorkdays.length < count) {
+        return { error: "工作日表没有足够的后续工作日。", nextAnchor: anchor };
+      }
+      return { nextAnchor: laterWorkdays[count - 1] };
+    }
+  };
+
+  const schedules = {
+    full: ["2026-09-21", "2026-09-22", "2026-10-02", "2026-10-08", "2026-10-09", "2026-10-12"],
+    short: ["2026-10-02", "2026-10-08"]
+  };
+  const initial = () => ({ anchor: "2026-10-01", count: "3", scheduleName: "full", message: "等待关闭操作。", error: false });
+  let state = initial();
+  const scenarios = [
+    { title: "第 3 个工作日", description: "观察锚点后严格计数。2026-10-02 是第 1 个，2026-10-08 是第 2 个，2026-10-09 是第 3 个。", steps: [
+      ["重置场景", () => state = initial()], ["关闭 Task", closeTask]
+    ] },
+    { title: "与 workday 相同", description: "将计数设为 1。结果应等同现有 workday：选择锚点后的第一个工作日。", steps: [
+      ["重置场景", () => state = initial()], ["设为 workday:1", () => state.count = "1"], ["关闭 Task", closeTask]
+    ] },
+    { title: "逾期不重锚", description: "关闭日期不参与计算。即使锚点过期，仍从原锚点计算第 N 个工作日。", steps: [
+      ["重置场景", () => state = initial()], ["设为逾期锚点", () => state.anchor = "2026-09-20"], ["关闭 Task", closeTask]
+    ] },
+    { title: "非法或耗尽", description: "非法计数或工作日表不足时，关闭失败，锚点保持不变。", steps: [
+      ["重置场景", () => state = initial()], ["设为 workday:1.5", () => state.count = "1.5"], ["关闭 Task", closeTask]
+    ] }
+  ];
+  let selectedScenario = 0;
+
+  function closeTask() {
+    const result = recurrence.advance(state.anchor, state.count, schedules[state.scheduleName]);
+    state.error = Boolean(result.error);
+    state.message = result.error || `关闭成功：start 从 ${state.anchor} 推进到 ${result.nextAnchor}。`;
+    state.anchor = result.nextAnchor;
+  }
+  function render() {
+    const schedule = schedules[state.scheduleName];
+    document.querySelector("#state").innerHTML = [
+      ["Repeat Marker", `[repeat::workday:${state.count}]`],
+      ["Schedule Anchor", state.anchor],
+      ["工作日表", schedule.join(", ")],
+      ["推进规则", "只计严格晚于锚点的工作日"],
+      ["关闭日期", "不参与推进"]
+    ].map(([label, value]) => `<span class="label">${label}</span><output>${value}</output>`).join("");
+    const status = document.querySelector("#status");
+    status.textContent = state.message;
+    status.className = `status ${state.error ? "error" : state.message.startsWith("关闭成功") ? "success" : ""}`;
+    document.querySelector("#tabs").innerHTML = scenarios.map((scenario, index) =>
+      `<button class="${index === selectedScenario ? "active" : ""}" data-tab="${index}">${scenario.title}</button>`).join("");
+    const scenario = scenarios[selectedScenario];
+    document.querySelector("#scenario-title").textContent = scenario.title;
+    document.querySelector("#scenario-description").textContent = scenario.description;
+    document.querySelector("#steps").innerHTML = scenario.steps.map(([label], index) =>
+      `<button data-step="${index}">${index + 1}. ${label}</button>`).join("");
+  }
+  document.addEventListener("click", (event) => {
+    const button = event.target.closest("button");
+    if (!button) return;
+    if (button.dataset.action === "reset") state = initial();
+    if (button.dataset.action === "count") state.count = button.dataset.value;
+    if (button.dataset.action === "anchor") state.anchor = button.dataset.value;
+    if (button.dataset.action === "schedule") state.scheduleName = button.dataset.value;
+    if (button.dataset.action === "close") closeTask();
+    if (button.dataset.tab !== undefined) selectedScenario = Number(button.dataset.tab);
+    if (button.dataset.step !== undefined) {
+      scenarios[selectedScenario].steps[Number(button.dataset.step)][1]();
+    }
+    if (button.dataset.action && button.dataset.action !== "close") {
+      state.message = "状态已更新。";
+      state.error = false;
+    }
+    render();
+  });
+  render();
+</script>
+</body>
+</html>
