@@ -2,6 +2,7 @@
   --background-color: #dce6f2;
   --background-opacity: 0.88;
   --corner-radius: 24px;
+  --card-radius: min(var(--corner-radius), 18px);
   --outer-padding: 18px;
   --font-family: -apple-system, BlinkMacSystemFont, "Segoe UI Variable", "Segoe UI", sans-serif;
   --item-font-size: 15px;
@@ -51,24 +52,34 @@ body {
   box-sizing: border-box;
   width: 100%;
   height: 100%;
-  padding: var(--outer-padding);
+  padding: 0 var(--outer-padding) var(--outer-padding);
   border: 1px solid rgba(255, 255, 255, 0.9);
-  border-radius: min(var(--corner-radius), 18px);
+  border-radius: var(--card-radius);
   background: color-mix(in srgb, var(--background-color) 72%, #ffffff);
   box-shadow: 0 12px 20px var(--chrome-shadow), 0 2px 5px rgba(0, 0, 0, 0.08), inset 0 1px rgba(255, 255, 255, 0.96);
-  backdrop-filter: blur(30px) saturate(0.58) contrast(0.86) brightness(1.05);
+  -webkit-app-region: no-drag;
+}
+
+.drag-handle {
+  height: 18px;
+  box-sizing: border-box;
+  margin: 0 calc(-1 * var(--outer-padding)) 6px;
+  border-radius: var(--card-radius) var(--card-radius) 4px 4px;
+  background: #d6e9fb;
+  cursor: move;
   -webkit-app-region: drag;
 }
 
 .content {
   box-sizing: border-box;
   width: 100%;
-  height: calc(100% - 52px);
+  height: calc(100% - 76px);
   overflow-x: hidden;
   overflow-y: auto;
   padding-right: 5px;
   scrollbar-color: rgba(74, 91, 113, 0.38) transparent;
   scrollbar-width: thin;
+  -webkit-app-region: no-drag;
 }
 
 .content::-webkit-scrollbar,
@@ -235,7 +246,6 @@ body {
   border-radius: 9px;
   background: rgba(250, 252, 255, 0.98);
   box-shadow: 0 9px 18px rgba(31, 45, 62, 0.16), inset 0 1px rgba(255, 255, 255, 0.96);
-  backdrop-filter: blur(20px) saturate(0.7);
   -webkit-app-region: no-drag;
 }
 

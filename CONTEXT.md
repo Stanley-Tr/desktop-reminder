@@ -26,6 +26,12 @@ _Avoid_: Child item, child Task
 A Main Task together with its directly indented Sub-tasks.
 _Avoid_: Main-task tree, task group
 
+## Card interaction
+
+**Window Drag Handle**:
+The 18px-high pale-blue strip at the top edge of the Desktop Reminder card. It is the only card surface that moves the window.
+_Avoid_: Card drag area, draggable card, title bar
+
 ## Task lifecycle
 
 **Close a Task**:

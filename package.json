@@ -6,6 +6,7 @@
   "scripts": {
     "start": "electron .",
     "prototype": "cmd /c start \"\" \"src\\renderer\\task-documents.prototype.html\"",
+    "prototype:task-note": "cmd /c start \"\" \"src\\renderer\\task-note-presentation.prototype.html\"",
     "test": "node --test && playwright test"
   },
   "keywords": [],

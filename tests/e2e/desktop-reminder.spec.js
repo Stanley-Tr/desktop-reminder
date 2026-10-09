@@ -48,6 +48,14 @@ test('offers exactly the four views in the required order', async () => {
   ]);
 });
 
+test('limits window dragging to its top-edge handle', async () => {
+  await expect(window.locator('.card')).toHaveCSS('-webkit-app-region', 'no-drag');
+  await expect(window.locator('#content')).toHaveCSS('-webkit-app-region', 'no-drag');
+  await expect(window.locator('.drag-handle')).toHaveCSS('-webkit-app-region', 'drag');
+  await expect(window.locator('.drag-handle')).toHaveCSS('height', '18px');
+  await expect(window.locator('.drag-handle')).toHaveCSS('cursor', 'move');
+});
+
 test('renders Upcoming source order with exactly one inline start date per task', async () => {
   await selectView('Upcoming');
   await expect(window.getByText('Upcoming item 2099-01-01', { exact: true })).toBeVisible();

@@ -103,6 +103,8 @@ By date 中，独立 completed Task 必须有恰好一个真实 lowercase comple
 
 卡片视图选择器与原生 Tray/右键 `View` 菜单均提供 `Active / Completed / Upcoming / Inbox`，且仅当前项有勾选/强调。Completed 分组菜单只提供 `By date / By type`。`...` 仅有 Reload reminders、Reload settings 和 Exit。
 
+卡片顶部紧贴边框的浅蓝色拖拽条，是唯一窗口拖拽区域；Task 滚动区、标题、空白区、控件和菜单均不触发窗口拖拽。拖拽条高 18px，鼠标移入显示移动光标。
+
 `emptyState` 可配置的 string 字段为 `activeTitle`、`activeMessage`、`completedTitle`、`completedMessage`、`upcomingTitle`、`upcomingMessage`、`inboxTitle`、`inboxMessage`。
 
 `Reload reminders` 会重新读取 Task Documents 与工作日表，并清除 transient operation error；`Reload settings` 只应用 settings。可恢复错误记录在 `console.error()` 并显示稳定 code。Renderer 不拥有文件、任意 IPC、任意路径或 shell 能力。
