@@ -77,7 +77,7 @@ Active 只为有效独立循环 Task 显示 Schedule Anchor；Inbox 不显示日
 
 循环仅可用于独立未完成 Task，且必须有唯一真实 lowercase start 和唯一 `workday`、`workday:N`、`week` 或 `month` marker。`N` 必须是正整数。关闭它会推进 start 而不完成。Sub-task 或无效循环声明会被阻止；修正文件后执行 `Reload reminders` 再试。
 
-`[repeat::workday]` 使用只读的 `data\china-workdays.json` 中严格晚于当前 start 的第一个日期。`[repeat::workday:N]` 使用第 N 个严格晚于当前 start 的日期；`N=1` 与 `workday` 相同。工作日表不足 N 个后续日期时，应用不会修改 Task。
+`[repeat::workday]` 使用只读的 `data\china-workdays.json` 中严格晚于当前 start 的第一个日期。`[repeat::workday:N]` 每 N 个工作日推进到严格晚于当前 start 的第 N 个日期；`N=1` 与 `workday` 相同。工作日表不足 N 个后续日期时，应用不会修改 Task。
 
 ## 更改设置与诊断
 
