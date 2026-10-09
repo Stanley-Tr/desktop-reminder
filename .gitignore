@@ -2,7 +2,5 @@ node_modules/
 .handoffs/
 data/tasks/
 data/settings.json
-data/state.json
-data/china-workdays.json
 test-results/
 playwright-report/
