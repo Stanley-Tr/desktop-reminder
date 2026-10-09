@@ -1,0 +1,785 @@
+<!--
+  PROTOTYPE — throwaway, no persistence.
+  Question: Which Task Note reader keeps the Task Tree compact while making long
+  plain-text notes comfortable to read? Three variants use ?variant=A|B|C.
+-->
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="icon" href="data:,">
+    <title>Task Note presentation prototype</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+        font-synthesis: none;
+        --ink: #17324a;
+        --muted: #557187;
+        --accent: #176da8;
+        --accent-soft: #dceffc;
+        --accent-strong: #0b568f;
+        --line: #c7ddea;
+        --card: #eef8ff;
+        --surface: #ffffff;
+        --shadow: none;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        min-width: 320px;
+        min-height: 100vh;
+        margin: 0;
+        background: #dcebf4;
+        color: var(--ink);
+      }
+
+      button {
+        font: inherit;
+      }
+
+      button:focus-visible {
+        outline: 3px solid #2b87c6;
+        outline-offset: 2px;
+      }
+
+      .prototype-shell {
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        padding: 28px 18px 98px;
+      }
+
+      .reminder-card {
+        position: relative;
+        width: min(100%, 360px);
+        height: min(520px, calc(100vh - 126px));
+        min-height: 380px;
+        overflow: hidden;
+        display: grid;
+        grid-template-rows: 18px auto auto minmax(0, 1fr);
+        border: 1px solid #c7ddea;
+        border-radius: 18px;
+        background: var(--card);
+        box-shadow: var(--shadow);
+      }
+
+      .drag-strip {
+        background: #d8edfa;
+        border-bottom: 1px solid rgba(23, 109, 168, 0.12);
+      }
+
+      .card-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 15px 18px 9px;
+      }
+
+      .product-name {
+        margin: 0;
+        color: #214a67;
+        font-size: 17px;
+        font-weight: 700;
+        letter-spacing: -0.01em;
+      }
+
+      .header-action,
+      .note-trigger,
+      .reader-close,
+      .reader-back,
+      .prototype-bar button {
+        border: 0;
+        color: var(--accent-strong);
+        background: transparent;
+        cursor: pointer;
+      }
+
+      .header-action {
+        width: 30px;
+        height: 30px;
+        border-radius: 8px;
+        font-size: 16px;
+        line-height: 1;
+      }
+
+      .header-action:hover,
+      .header-action:active {
+        background: var(--accent-soft);
+      }
+
+      .view-tabs {
+        display: flex;
+        gap: 3px;
+        padding: 0 14px 12px;
+        border-bottom: 1px solid rgba(23, 109, 168, 0.14);
+      }
+
+      .view-tab {
+        border: 0;
+        border-radius: 7px;
+        padding: 6px 8px;
+        color: #4f6a7d;
+        background: transparent;
+        font-size: 12px;
+        cursor: pointer;
+      }
+
+      .view-tab.is-active {
+        color: #0f578b;
+        background: #ffffff;
+        box-shadow: 0 1px 2px rgba(13, 66, 102, 0.1);
+        font-weight: 700;
+      }
+
+      .content {
+        min-height: 0;
+        overflow: auto;
+        padding: 16px 18px 22px;
+        scrollbar-color: #9dc8e2 transparent;
+        scrollbar-width: thin;
+      }
+
+      .content::-webkit-scrollbar {
+        width: 8px;
+      }
+
+      .content::-webkit-scrollbar-thumb {
+        border: 2px solid transparent;
+        border-radius: 99px;
+        background: #9dc8e2;
+        background-clip: padding-box;
+      }
+
+      .task-group + .task-group {
+        margin-top: 19px;
+      }
+
+      .task-group h2 {
+        margin: 0 0 8px;
+        color: #315970;
+        font-size: 13px;
+        font-weight: 700;
+      }
+
+      .task-row {
+        position: relative;
+        display: grid;
+        grid-template-columns: 18px minmax(0, 1fr);
+        align-items: start;
+        gap: 10px;
+        min-height: 31px;
+        padding: 5px 0;
+      }
+
+      .task-row + .task-row {
+        margin-top: 4px;
+      }
+
+      .checkbox {
+        width: 16px;
+        height: 16px;
+        margin-top: 2px;
+        border: 1.5px solid #7ba6bf;
+        border-radius: 4px;
+        background: #ffffff;
+      }
+
+      .task-title {
+        min-width: 0;
+        color: #18364d;
+        font-size: 15px;
+        line-height: 1.45;
+      }
+
+      .schedule-anchor {
+        align-self: center;
+        color: #6c8798;
+        font-size: 12px;
+        white-space: nowrap;
+      }
+
+      .note-trigger {
+        display: inline-grid;
+        place-items: center;
+        width: 18px;
+        min-width: 18px;
+        height: 18px;
+        padding: 0;
+        border-radius: 3px;
+        color: #2b7eae;
+        font-size: 15px;
+        line-height: 1;
+        overflow: hidden;
+      }
+
+      .task-text-with-meta {
+        min-width: 0;
+      }
+
+      .task-text-with-meta .task-title {
+        display: inline;
+      }
+
+      .task-text-with-meta .note-trigger {
+        margin-left: 4px;
+        vertical-align: -4px;
+      }
+
+      .task-text-with-meta .schedule-anchor {
+        margin-left: 6px;
+        vertical-align: baseline;
+      }
+
+      .note-trigger:hover,
+      .note-trigger:active {
+        background: var(--accent-soft);
+      }
+
+      .note-trigger svg {
+        width: 10px;
+        height: 12px;
+        fill: none;
+        stroke: currentColor;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        stroke-width: 1.35;
+      }
+
+      .reader-close svg,
+      .reader-back svg,
+      .prototype-bar svg {
+        width: 1em;
+        height: 1em;
+        fill: none;
+        stroke: currentColor;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        stroke-width: 1.8;
+      }
+
+      .tree-row {
+        grid-template-columns: minmax(0, 1fr);
+        margin-top: 10px;
+        padding-left: 17px;
+      }
+
+      .tree-row::before {
+        position: absolute;
+        top: 13px;
+        left: 0;
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: #478ec0;
+        content: "";
+      }
+
+      .tree-row .task-title {
+        color: #25536f;
+        font-weight: 700;
+      }
+
+      .subtask-row {
+        margin-left: 20px;
+        padding-left: 13px;
+        border-left: 1px solid #bad8e8;
+      }
+
+      .inline-note {
+        margin: 6px 0 4px 30px;
+        padding: 11px 13px 12px;
+        border: 1px solid #c6e0ef;
+        border-radius: 10px;
+        background: rgba(255, 255, 255, 0.76);
+        box-shadow: none;
+      }
+
+      .inline-note p,
+      .reader-body p {
+        margin: 0;
+        color: #28485d;
+        font-size: 14px;
+        line-height: 1.67;
+      }
+
+      .inline-note p + p,
+      .reader-body p + p {
+        margin-top: 12px;
+      }
+
+      .inline-note-label,
+      .reader-kicker {
+        display: block;
+        margin-bottom: 7px;
+        color: #46758f;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+      }
+
+      .inline-note-close {
+        margin-top: 10px;
+        border: 0;
+        padding: 0;
+        color: var(--accent-strong);
+        background: transparent;
+        cursor: pointer;
+        font-size: 13px;
+        font-weight: 700;
+      }
+
+      .reader-view {
+        display: grid;
+        grid-template-rows: auto minmax(0, 1fr);
+        min-height: 100%;
+      }
+
+      .reader-topbar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 14px;
+      }
+
+      .reader-back,
+      .reader-close {
+        display: inline-grid;
+        place-items: center;
+        width: 31px;
+        height: 31px;
+        flex: 0 0 auto;
+        border-radius: 8px;
+      }
+
+      .reader-back:hover,
+      .reader-close:hover {
+        background: var(--accent-soft);
+      }
+
+      .reader-title {
+        min-width: 0;
+        margin: 0;
+        color: #193e57;
+        font-size: 16px;
+        line-height: 1.35;
+      }
+
+      .reader-meta {
+        margin: 3px 0 0;
+        color: #6a8292;
+        font-size: 12px;
+      }
+
+      .reader-body {
+        min-height: 0;
+        overflow: auto;
+        padding-right: 3px;
+      }
+
+      .note-overlay {
+        position: absolute;
+        inset: 18px 0 0;
+        z-index: 2;
+        display: grid;
+        place-items: center;
+        padding: 20px 17px;
+        background: rgba(38, 84, 110, 0.18);
+        backdrop-filter: blur(1px);
+        cursor: pointer;
+      }
+
+      .note-dialog {
+        width: min(100%, 324px);
+        max-height: 100%;
+        display: grid;
+        grid-template-rows: auto minmax(0, 1fr);
+        overflow: hidden;
+        border: 1px solid rgba(255, 255, 255, 0.94);
+        border-radius: 14px;
+        background: #ffffff;
+        box-shadow: none;
+        cursor: auto;
+      }
+
+      .dialog-header {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 8px;
+        padding: 15px 14px 12px 16px;
+        border-bottom: 1px solid #d9eaf3;
+      }
+
+      .dialog-heading {
+        min-width: 0;
+      }
+
+      .dialog-heading .reader-kicker {
+        margin-bottom: 2px;
+      }
+
+      .dialog-heading .reader-title {
+        font-size: 15px;
+      }
+
+      .dialog-content {
+        min-height: 0;
+        overflow: auto;
+        padding: 15px 16px 19px;
+      }
+
+      .prototype-bar {
+        position: fixed;
+        z-index: 5;
+        bottom: 19px;
+        left: 50%;
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 8px;
+        width: min(calc(100% - 28px), 450px);
+        transform: translateX(-50%);
+        border: 1px solid rgba(255, 255, 255, 0.76);
+        border-radius: 15px;
+        padding: 8px;
+        color: #edf8ff;
+        background: #173c57;
+        box-shadow: none;
+      }
+
+      .prototype-bar button {
+        display: grid;
+        place-items: center;
+        width: 32px;
+        height: 32px;
+        border-radius: 9px;
+        color: #e9f7ff;
+      }
+
+      .prototype-bar button:hover,
+      .prototype-bar button:active {
+        background: rgba(255, 255, 255, 0.13);
+      }
+
+      .prototype-state {
+        min-width: 0;
+        text-align: center;
+      }
+
+      .prototype-state strong,
+      .prototype-state span {
+        display: block;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .prototype-state strong {
+        color: #ffffff;
+        font-size: 12px;
+      }
+
+      .prototype-state span {
+        margin-top: 1px;
+        color: #b8d8ea;
+        font-size: 10px;
+      }
+
+      @media (max-height: 560px) {
+        .prototype-shell {
+          align-items: start;
+          padding-top: 16px;
+        }
+
+        .reminder-card {
+          height: calc(100vh - 86px);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="prototype-shell">
+      <section class="reminder-card" aria-label="Desktop Reminder Task Note presentation prototype">
+        <div class="drag-strip" aria-hidden="true"></div>
+        <header class="card-header">
+          <p class="product-name">Desktop Reminder</p>
+          <button class="header-action" type="button" aria-label="More commands">...</button>
+        </header>
+        <nav class="view-tabs" aria-label="Task views">
+          <button class="view-tab is-active" type="button">Active</button>
+          <button class="view-tab" type="button">Completed</button>
+          <button class="view-tab" type="button">Upcoming</button>
+          <button class="view-tab" type="button">Inbox</button>
+        </nav>
+        <div class="content" id="prototype-content"></div>
+      </section>
+    </main>
+
+    <aside class="prototype-bar" aria-label="Prototype variant switcher">
+      <button id="previous-variant" type="button" aria-label="Previous variant">
+        <svg aria-hidden="true" viewBox="0 0 24 24">
+          <path d="m15 18-6-6 6-6"></path>
+        </svg>
+      </button>
+      <output class="prototype-state" id="prototype-state" aria-live="polite"></output>
+      <button id="next-variant" type="button" aria-label="Next variant">
+        <svg aria-hidden="true" viewBox="0 0 24 24">
+          <path d="m9 18 6-6-6-6"></path>
+        </svg>
+      </button>
+    </aside>
+
+    <script>
+      const variants = {
+        A: {
+          name: "对话框阅读",
+          description: "卡片内详情对话框",
+        },
+        B: {
+          name: "专注阅读",
+          description: "详情占用整个内容区",
+        },
+        C: {
+          name: "内联展开",
+          description: "说明留在 Task Tree 中",
+        },
+      };
+
+      const notes = {
+        outline: {
+          title: "完成技术分享大纲",
+          owner: "独立 Task",
+          paragraphs: [
+            "这次分享不是要覆盖所有 ABAP 知识，而是让新同事能够理解现有提醒系统的任务来源、状态切换和出错后的恢复路径。",
+            "先用一个真实的 Task Tree 解释 Main Task 只提供上下文，随后再说明 checkbox Task 为什么通过文档名、行号和预期状态定位。",
+            "如果时间不足，优先保留操作流程和常见错误。历史背景可放到最后的问答，不要让初学者被实现细节淹没。",
+          ],
+        },
+        project: {
+          title: "毕业设计",
+          owner: "Task Tree 的 Main Task",
+          paragraphs: [
+            "本周目标是确定研究问题和验证边界。不要把“功能可运行”误当成“问题被证明解决”。",
+            "阅读记录应说明为什么采用某个方法、放弃过哪些替代方案，以及未来复查时需要重新验证的假设。",
+            "子任务可以独立完成，但它们共享这份背景说明。完成一个子任务不会修改或隐藏 Main Task 的说明。",
+          ],
+        },
+      };
+
+      const state = {
+        variant: new URLSearchParams(window.location.search).get("variant") || "A",
+        noteId: "outline",
+        noteOpen: true,
+      };
+
+      if (!variants[state.variant]) {
+        state.variant = "A";
+      }
+
+      const noteIcon = `
+        <svg aria-hidden="true" viewBox="0 0 12 14">
+          <path d="M2 1.5h5L10 4.5v8H2z"></path>
+          <path d="M7 1.5v3h3"></path>
+        </svg>
+      `;
+
+      const closeIcon = `
+        <svg aria-hidden="true" viewBox="0 0 24 24">
+          <path d="m7 7 10 10M17 7 7 17"></path>
+        </svg>
+      `;
+
+      const backIcon = `
+        <svg aria-hidden="true" viewBox="0 0 24 24">
+          <path d="m14.5 18-6-6 6-6"></path>
+        </svg>
+      `;
+
+      function noteButton(noteId) {
+        const note = notes[noteId];
+        return `<button class="note-trigger" type="button" data-note-id="${noteId}" aria-label="查看 ${note.title} 的说明" title="查看说明">${noteIcon}</button>`;
+      }
+
+      function noteParagraphs(note) {
+        return note.paragraphs.map((paragraph) => `<p>${paragraph}</p>`).join("");
+      }
+
+      function taskTreeMarkup(includeInlineNote) {
+        const note = notes[state.noteId];
+        return `
+          <section class="task-group" aria-labelledby="group-work">
+            <h2 id="group-work">工作</h2>
+            <div class="task-row has-note">
+              <span class="checkbox" aria-hidden="true"></span>
+              <span class="task-text-with-meta"><span class="task-title">完成技术分享大纲</span>${noteButton("outline")}<span class="schedule-anchor">2026-09-30</span></span>
+            </div>
+            ${includeInlineNote && state.noteId === "outline" && state.noteOpen ? `
+              <article class="inline-note" aria-label="完成技术分享大纲的说明">
+                <span class="inline-note-label">任务说明 · 多段普通文本</span>
+                ${noteParagraphs(note)}
+                <button class="inline-note-close" type="button" data-close-note>收起说明</button>
+              </article>
+            ` : ""}
+            <div class="task-row">
+              <span class="checkbox" aria-hidden="true"></span>
+              <span class="task-text-with-meta"><span class="task-title">整理会议纪要</span><span class="schedule-anchor">2026-09-30</span></span>
+            </div>
+          </section>
+          <section class="task-group" aria-labelledby="group-study">
+            <h2 id="group-study">学习</h2>
+            <div class="task-row tree-row has-note">
+              <span class="task-text-with-meta"><span class="task-title">毕业设计</span>${noteButton("project")}</span>
+            </div>
+            ${includeInlineNote && state.noteId === "project" && state.noteOpen ? `
+              <article class="inline-note" aria-label="毕业设计的说明">
+                <span class="inline-note-label">Task Tree 说明 · 多段普通文本</span>
+                ${noteParagraphs(note)}
+                <button class="inline-note-close" type="button" data-close-note>收起说明</button>
+              </article>
+            ` : ""}
+            <div class="task-row subtask-row">
+              <span class="checkbox" aria-hidden="true"></span>
+              <span class="task-title">确定研究问题</span>
+            </div>
+            <div class="task-row subtask-row">
+              <span class="checkbox" aria-hidden="true"></span>
+              <span class="task-title">收集验证数据</span>
+            </div>
+          </section>
+        `;
+      }
+
+      function readerMarkup(note, presentation) {
+        return `
+          <section class="reader-view" aria-label="${presentation}">
+            <div class="reader-topbar">
+              <button class="reader-back" type="button" data-close-note aria-label="返回 Task Tree">
+                ${backIcon}
+              </button>
+              <div>
+                <span class="reader-kicker">${note.owner} 的说明</span>
+                <h1 class="reader-title">${note.title}</h1>
+                <p class="reader-meta">多段普通文本 · 仅本次会话展开</p>
+              </div>
+            </div>
+            <article class="reader-body">${noteParagraphs(note)}</article>
+          </section>
+        `;
+      }
+
+      function dialogMarkup(note) {
+        return `
+          <div class="note-overlay">
+            <section class="note-dialog" role="dialog" aria-modal="true"
+              aria-labelledby="dialog-note-title">
+              <header class="dialog-header">
+                <div class="dialog-heading">
+                  <span class="reader-kicker">${note.owner} 的说明</span>
+                  <h1 class="reader-title" id="dialog-note-title">${note.title}</h1>
+                  <p class="reader-meta">多段普通文本 · 点击背景、按 Esc 或点 × 返回</p>
+                </div>
+                <button class="reader-close" type="button" data-close-note aria-label="关闭说明">
+                  ${closeIcon}
+                </button>
+              </header>
+              <article class="dialog-content reader-body">${noteParagraphs(note)}</article>
+            </section>
+          </div>
+        `;
+      }
+
+      function render() {
+        const content = document.getElementById("prototype-content");
+        const note = notes[state.noteId];
+        document.querySelector(".note-overlay")?.remove();
+
+        if (state.variant === "B" && state.noteOpen) {
+          content.innerHTML = readerMarkup(note, "专注阅读");
+        } else {
+          content.innerHTML = taskTreeMarkup(state.variant === "C");
+
+          if (state.variant === "A" && state.noteOpen) {
+            content.insertAdjacentHTML("afterend", dialogMarkup(note));
+            document.querySelector(".reminder-card").append(document.querySelector(".note-overlay"));
+          }
+        }
+
+        for (const trigger of document.querySelectorAll("[data-note-id]")) {
+          trigger.addEventListener("click", () => {
+            state.noteId = trigger.dataset.noteId;
+            state.noteOpen = true;
+            render();
+          });
+        }
+
+        for (const closer of document.querySelectorAll("[data-close-note]")) {
+          closer.addEventListener("click", () => {
+            state.noteOpen = false;
+            render();
+          });
+        }
+
+        for (const overlay of document.querySelectorAll(".note-overlay")) {
+          overlay.addEventListener("click", (event) => {
+            if (event.target === overlay) {
+              state.noteOpen = false;
+              render();
+            }
+          });
+        }
+
+        if (state.variant === "A" && state.noteOpen) {
+          document.querySelector("[data-close-note]").focus();
+        }
+
+        const variant = variants[state.variant];
+        document.getElementById("prototype-state").innerHTML = `
+          <strong>${state.variant} — ${variant.name}</strong>
+          <span>${variant.description} · ${state.noteOpen ? "演示：已点击说明图标" : "默认：说明折叠"}</span>
+        `;
+      }
+
+      function changeVariant(offset) {
+        const keys = Object.keys(variants);
+        const index = keys.indexOf(state.variant);
+        state.variant = keys[(index + offset + keys.length) % keys.length];
+        state.noteOpen = true;
+        const url = new URL(window.location.href);
+        url.searchParams.set("variant", state.variant);
+        window.history.replaceState({}, "", url);
+        render();
+      }
+
+      document.getElementById("previous-variant").addEventListener("click", () => changeVariant(-1));
+      document.getElementById("next-variant").addEventListener("click", () => changeVariant(1));
+
+      document.addEventListener("keydown", (event) => {
+        const target = event.target;
+        if (target.matches("input, textarea, [contenteditable='true']")) {
+          return;
+        }
+
+        if (event.key === "Escape" && state.noteOpen) {
+          state.noteOpen = false;
+          render();
+          return;
+        }
+
+        if (event.key === "ArrowLeft") {
+          changeVariant(-1);
+        }
+
+        if (event.key === "ArrowRight") {
+          changeVariant(1);
+        }
+      });
+
+      render();
+    </script>
+  </body>
+</html>
