@@ -251,7 +251,7 @@ test('toggles a Sub-task alone and retains its Main Task context', async () => {
   await expect(window.getByText('Ready child', { exact: true })).toHaveCount(0);
   await expect(window.getByText('Project', { exact: true })).toHaveCount(0);
   await expect.poll(async () => fs.readFile(path.join(dataDirectory, 'reminders.md'), 'utf8'))
-    .toContain('    - [x] Ready child [start::2000-01-01] [completion::2026-09-08]');
+    .toMatch(/    - \[x\] Ready child \[start::2000-01-01\] \[completion::\d{4}-\d{2}-\d{2}\]/);
   await selectView('Completed');
   await expect(window.getByText('Project', { exact: true })).toBeVisible();
   await expect(window.getByText('Ready child', { exact: true })).toBeVisible();
