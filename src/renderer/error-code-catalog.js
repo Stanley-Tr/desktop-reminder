@@ -1,9 +1,9 @@
 window.operationErrorMessages = Object.freeze({
   RECURRENCE_TASK_NOT_INDEPENDENT: '循环 Task 只支持独立 Task。移除 repeat 标签后重试。',
   RECURRENCE_START_MARKER_INVALID: '循环 Task 必须且只能包含一个有效的 [start::YYYY-MM-DD]。',
-  RECURRENCE_REPEAT_MARKER_INVALID: '循环 Task 必须且只能包含一个支持的 [repeat::workday|week|month]。',
+  RECURRENCE_REPEAT_MARKER_INVALID: '循环 Task 必须且只能包含一个支持的 [repeat::workday|workday:N|week|month]，其中 N 是正整数。',
   WORKDAY_SCHEDULE_INVALID: '中国工作日表必须是严格升序且无重复的有效日期数组。',
-  WORKDAY_SCHEDULE_EXHAUSTED: '中国工作日表中没有比当前 start date 更晚的工作日。',
+  WORKDAY_SCHEDULE_EXHAUSTED: '中国工作日表中没有足够的后续工作日来完成每 N 个工作日循环。',
   REMINDER_TOGGLE_FAILED: '无法保存 Task，已重新读取磁盘内容。',
   REMINDER_LOAD_FAILED: '无法读取 tasks 文件夹。',
   TASK_DOCUMENT_LOAD_FAILED: '部分 Task Document 无法读取。',

@@ -331,6 +331,56 @@ test('advances only independent recurring Tasks and rejects recurring Sub-tasks'
   );
 });
 
+test('advances a workday-count recurrence to its Nth later Workday', () => {
+  const document = parseReminders('- [ ] Report [start::2026-10-01] [repeat::workday:3]');
+
+  assert.equal(
+    toggleRecurringReminder(
+      document,
+      document.items[0].reference,
+      ['2026-10-02', '2026-10-08', '2026-10-09', '2026-10-12']
+    ),
+    '- [ ] Report [start::2026-10-09] [repeat::workday:3]'
+  );
+});
+
+test('rejects non-positive or non-integer workday counts', () => {
+  for (const repeat of ['workday:0', 'workday:-1', 'workday:1.5', 'workday:01']) {
+    const document = parseReminders(`- [ ] Report [start::2026-10-01] [repeat::${repeat}]`);
+
+    assert.throws(
+      () => toggleRecurringReminder(document, document.items[0].reference, ['2026-10-02']),
+      { code: 'RECURRENCE_REPEAT_MARKER_INVALID' }
+    );
+  }
+});
+
+test('does not advance a workday-count recurrence when schedule lacks enough Workdays', () => {
+  const document = parseReminders('- [ ] Report [start::2026-10-01] [repeat::workday:3]');
+
+  assert.throws(
+    () => toggleRecurringReminder(
+      document,
+      document.items[0].reference,
+      ['2026-10-02', '2026-10-08']
+    ),
+    { code: 'WORKDAY_SCHEDULE_EXHAUSTED' }
+  );
+});
+
+test('treats workday-count one as the existing workday cadence', () => {
+  const document = parseReminders('- [ ] Report [start::2026-10-01] [repeat::workday:1]');
+
+  assert.equal(
+    toggleRecurringReminder(
+      document,
+      document.items[0].reference,
+      ['2026-10-02', '2026-10-08']
+    ),
+    '- [ ] Report [start::2026-10-02] [repeat::workday:1]'
+  );
+});
+
 function itemSummary(item) {
   return [item.text, item.taskType, item.displayDate, item.scheduleAnchor];
 }

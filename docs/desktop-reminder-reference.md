@@ -64,11 +64,11 @@ Main Task 的 Note 必须位于 Main Task 与直接 Sub-task 之间。有效 Not
 | --- | --- |
 | `[completion::value]` | 完成时删除全部 lowercase completion marker 并追加一个当天真实日期；恢复时删除全部。 |
 | `[start::value]` | 首个 lowercase marker 是分类依据；后续 marker 仍隐藏但不影响分类。 |
-| `[repeat::value]` | 仅允许 `workday`、`week`、`month`；必须恰有一个有效 lowercase start 与一个支持的 repeat。 |
+| `[repeat::value]` | 仅允许 `workday`、`workday:N`、`week`、`month`；`N` 为正整数。必须恰有一个有效 lowercase start 与一个支持的 repeat。 |
 
 普通 checkbox 切换只改该行、保留未知文本、顺序、缩进和已有 CRLF/LF/CR。完成写入 `[completion::YYYY-MM-DD]`；恢复移除 lowercase completion marker。加载和 Reload 从不修复或规范化 Task Document。
 
-循环仅适用于独立、未完成的 checkbox Task。关闭有效循环 Task 仅将唯一 start 推进一个 interval，保持未完成：week 为七日，month 为下月同日或月底，workday 为 `china-workdays.json` 中严格晚于当前 anchor 的第一个日期。带有 repeat marker 的 Sub-task 不会降级为普通 completion，而会以 `RECURRENCE_TASK_NOT_INDEPENDENT` 失败。
+循环仅适用于独立、未完成的 checkbox Task。关闭有效循环 Task 仅将唯一 start 推进一个 interval，保持未完成：week 为七日，month 为下月同日或月底，workday 为 `china-workdays.json` 中严格晚于当前 anchor 的第一个日期，workday:N 为严格晚于当前 anchor 的第 N 个工作日。`N=1` 与 workday 等效。带有 repeat marker 的 Sub-task 不会降级为普通 completion，而会以 `RECURRENCE_TASK_NOT_INDEPENDENT` 失败。
 
 ## 四个视图
 
@@ -102,6 +102,8 @@ By date 中，独立 completed Task 必须有恰好一个真实 lowercase comple
 ## 控件、菜单、设置与错误
 
 卡片视图选择器与原生 Tray/右键 `View` 菜单均提供 `Active / Completed / Upcoming / Inbox`，且仅当前项有勾选/强调。Completed 分组菜单只提供 `By date / By type`。`...` 仅有 Reload reminders、Reload settings 和 Exit。
+
+卡片顶部紧贴边框的浅蓝色拖拽条，是唯一窗口拖拽区域；Task 滚动区、标题、空白区、控件和菜单均不触发窗口拖拽。拖拽条高 18px，鼠标移入显示移动光标。
 
 `emptyState` 可配置的 string 字段为 `activeTitle`、`activeMessage`、`completedTitle`、`completedMessage`、`upcomingTitle`、`upcomingMessage`、`inboxTitle`、`inboxMessage`。
 

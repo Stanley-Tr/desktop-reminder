@@ -26,6 +26,12 @@ _Avoid_: Child item, child Task
 A Main Task together with its directly indented Sub-tasks.
 _Avoid_: Main-task tree, task group
 
+## Card interaction
+
+**Window Drag Handle**:
+The 18px-high pale-blue strip at the top edge of the Desktop Reminder card. It is the only card surface that moves the window.
+_Avoid_: Card drag area, draggable card, title bar
+
 ## Task lifecycle
 
 **Close a Task**:
@@ -37,7 +43,7 @@ A Task whose close operation advances its next occurrence rather than completing
 _Avoid_: Repeating Task, permanent Task
 
 **Repeat Interval**:
-The calendar cadence of a Recurring Task: workday, week, or month.
+The calendar cadence of a Recurring Task: workday, week, month, or a positive Workday Count.
 _Avoid_: Frequency, recurrence period
 
 **Schedule Anchor**:
@@ -67,6 +73,10 @@ _Avoid_: Regional business calendar, downloaded calendar
 **Workday**:
 A date present in the China Workday Schedule; any date absent from the schedule is a non-workday.
 _Avoid_: Weekday, locally configured business day
+
+**Workday Count**:
+A positive integer that advances a Schedule Anchor to the corresponding count of Workdays strictly after that anchor. A Workday Count of one has Workday Advance behavior.
+_Avoid_: Day count, calendar-day interval
 
 **Workday Schedule File**:
 A read-only, user-maintained single file containing a non-empty, strictly ascending array of unique real `YYYY-MM-DD` China Workday Schedule dates.
@@ -105,11 +115,11 @@ A missing, unreadable, or invalid Workday Schedule File.
 _Avoid_: Weekday fallback
 
 **Unavailable Workday Advance**:
-A workday Recurring Task whose Workday Schedule File has no Workday after its Schedule Anchor.
+A workday Recurring Task whose Workday Schedule File lacks enough Workdays after its Schedule Anchor for its Repeat Interval.
 _Avoid_: Fallback completion, guessed workday
 
 **Unsupported Repeat Marker**:
-A Repeat Marker whose value is not workday, week, or month.
+A Repeat Marker whose value is not workday, a positive `workday:N` count, week, or month.
 _Avoid_: Visible task text
 
 **Recognized Recurrence Metadata**:

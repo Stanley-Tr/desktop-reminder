@@ -140,6 +140,7 @@ Lowercase metadata is hidden from the card, except that a valid open independent
 ```markdown
 - [ ] Weekly review [start::2026-08-24] [repeat::week]
 - [ ] Workday review [start::2026-08-24] [repeat::workday]
+- [ ] Three-workday review [start::2026-08-24] [repeat::workday:3]
 - [ ] Month-end review [start::2026-01-31] [repeat::month]
 ```
 
@@ -150,7 +151,7 @@ Lowercase metadata is hidden from the card, except that a valid open independent
 - In Active, a valid recurring Task displays its raw `YYYY-MM-DD` Schedule Anchor after its
   Task text. Upcoming displays every Task's start date once; Inbox and Completed rows show
   no inline dates.
-- Closing `[repeat::week]` adds seven calendar days; `[repeat::month]` uses the same day next month or that month's last day; `[repeat::workday]` uses the next date in `data\china-workdays.json`.
+- Closing `[repeat::week]` adds seven calendar days; `[repeat::month]` uses the same day next month or that month's last day; `[repeat::workday]` uses the next date in `data\china-workdays.json`; `[repeat::workday:N]` uses its Nth later date, where N is a positive integer. `[repeat::workday:1]` equals `[repeat::workday]`.
 - A recurring close updates only the start marker and keeps the Task unchecked. If the next date is still today or overdue, it remains in Active view.
 - Invalid recurring metadata or an invalid workday schedule blocks the close. Correct the data, then use `Reload reminders`.
 

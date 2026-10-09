@@ -305,7 +305,7 @@ function getRecurringScheduleAnchor(document, item) {
   const startMarkers = Array.from(sourceText.matchAll(/\[start::([^\]]*)\]/g));
   const repeatMarkers = Array.from(sourceText.matchAll(/\[repeat::([^\]]*)\]/g));
   if (startMarkers.length !== 1 || !isCalendarDate(startMarkers[0][1])
-    || repeatMarkers.length !== 1 || !['workday', 'week', 'month'].includes(repeatMarkers[0][1])) {
+    || repeatMarkers.length !== 1 || !isSupportedRepeatMarker(repeatMarkers[0][1])) {
     return null;
   }
   return startMarkers[0][1];
@@ -345,7 +345,7 @@ function toggleRecurringReminder(document, reference, workdays) {
   if (startMarkers.length !== 1 || !isCalendarDate(startMarkers[0][1])) {
     throw new RecurrenceError('RECURRENCE_START_MARKER_INVALID');
   }
-  if (repeatMarkers.length !== 1 || !['workday', 'week', 'month'].includes(repeatMarkers[0][1])) {
+  if (repeatMarkers.length !== 1 || !isSupportedRepeatMarker(repeatMarkers[0][1])) {
     throw new RecurrenceError('RECURRENCE_REPEAT_MARKER_INVALID');
   }
   const nextStartDate = getNextRecurringDate(startMarkers[0][1], repeatMarkers[0][1], workdays);
@@ -362,7 +362,7 @@ function hasRepeatMarker(document, reference) {
 }
 
 function hasWorkdayRepeatMarker(document) {
-  return document.items.some((item) => /\[repeat::workday\]/.test(
+  return document.items.some((item) => /\[repeat::workday(?::[^\]]*)?\]/.test(
     document.lines[item.reference.lineNumber - 1].content
   ));
 }
@@ -380,12 +380,13 @@ function validateChinaWorkdays(workdays) {
 }
 
 function getNextRecurringDate(startDate, repeat, workdays) {
-  if (repeat === 'workday') {
-    const nextWorkday = validateChinaWorkdays(workdays).find((workday) => workday > startDate);
-    if (!nextWorkday) {
+  const workdayCount = getWorkdayCount(repeat);
+  if (workdayCount !== null) {
+    const laterWorkdays = validateChinaWorkdays(workdays).filter((workday) => workday > startDate);
+    if (laterWorkdays.length < workdayCount) {
       throw new RecurrenceError('WORKDAY_SCHEDULE_EXHAUSTED');
     }
-    return nextWorkday;
+    return laterWorkdays[workdayCount - 1];
   }
   const date = parseCalendarDate(startDate);
   if (repeat === 'week') {
@@ -399,6 +400,18 @@ function getNextRecurringDate(startDate, repeat, workdays) {
   const targetMonth = month === 12 ? 0 : month;
   const lastDay = new Date(Date.UTC(targetYear, targetMonth + 1, 0)).getUTCDate();
   return formatCalendarDate(new Date(Date.UTC(targetYear, targetMonth, Math.min(day, lastDay))));
+}
+
+function isSupportedRepeatMarker(repeat) {
+  return ['week', 'month'].includes(repeat) || getWorkdayCount(repeat) !== null;
+}
+
+function getWorkdayCount(repeat) {
+  if (repeat === 'workday') {
+    return 1;
+  }
+  const match = /^workday:([1-9]\d*)$/.exec(repeat);
+  return match ? Number(match[1]) : null;
 }
 
 function findReferencedItem(document, reference) {
