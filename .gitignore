@@ -1,7 +1,8 @@
 node_modules/
 .handoffs/
-data/reminders.md
+data/tasks/
+data/settings.json
 data/state.json
 data/china-workdays.json
 test-results/
-.github/
+playwright-report/
