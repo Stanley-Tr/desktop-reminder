@@ -47,7 +47,7 @@ Expected result:
 - no persistent Terminal window;
 - no Desktop Reminder window on the Taskbar;
 - `Ctrl+Alt+R` restores the reminder card when it is hidden or minimized;
-- the Tray icon, when visible, provides its context menu.
+- the Tray icon, when visible, provides its context menu; double-click restores or focuses the existing card, while single-click does nothing.
 
 ## Reminder Format
 

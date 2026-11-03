@@ -59,6 +59,7 @@ if (!hasSingleInstanceLock) {
 
     trayManager = new TrayManager({
       iconPath: path.join(__dirname, '..', 'assets', 'tray-icon.png'),
+      onShowWindow: () => windowManager?.ensureVisible(),
       onEditTaskDocument: openReminderEditor,
       taskDocumentNames: await getTaskDocumentNames(),
       onChangeView: changeView,

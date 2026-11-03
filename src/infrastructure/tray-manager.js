@@ -3,6 +3,7 @@ const { Menu, Tray } = require('electron');
 class TrayManager {
   constructor({
     iconPath,
+    onShowWindow,
     onEditTaskDocument,
     taskDocumentNames,
     onChangeView,
@@ -11,6 +12,7 @@ class TrayManager {
     onExit
   }) {
     this.iconPath = iconPath;
+    this.onShowWindow = onShowWindow;
     this.onEditTaskDocument = onEditTaskDocument;
     this.taskDocumentNames = taskDocumentNames;
     this.onChangeView = onChangeView;
@@ -24,6 +26,7 @@ class TrayManager {
   create() {
     this.tray = new Tray(this.iconPath);
     this.tray.setToolTip('Desktop Reminder');
+    this.tray.on('double-click', this.onShowWindow);
     this.tray.setContextMenu(this.createMenu());
   }
 

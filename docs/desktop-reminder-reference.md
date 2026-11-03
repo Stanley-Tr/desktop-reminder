@@ -103,6 +103,8 @@ By date 中，独立 completed Task 必须有恰好一个真实 lowercase comple
 
 卡片视图选择器与原生 Tray/右键 `View` 菜单均提供 `Active / Completed / Upcoming / Inbox`，且仅当前项有勾选/强调。Completed 分组菜单只提供 `By date / By type`。`...` 仅有 Reload reminders、Reload settings 和 Exit。
 
+双击 Tray 图标会恢复最小化的卡片、显示隐藏的卡片，或聚焦已显示的卡片；始终使用已有窗口，不改变当前视图。单击 Tray 无动作，右键菜单保持不变；全局显示快捷键仍可独立恢复卡片。
+
 卡片顶部紧贴边框的浅蓝色拖拽条，是唯一窗口拖拽区域；Task 滚动区、标题、空白区、控件和菜单均不触发窗口拖拽。拖拽条高 18px，鼠标移入显示移动光标。
 
 `emptyState` 可配置的 string 字段为 `activeTitle`、`activeMessage`、`completedTitle`、`completedMessage`、`upcomingTitle`、`upcomingMessage`、`inboxTitle`、`inboxMessage`。

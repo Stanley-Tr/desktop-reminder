@@ -8,7 +8,7 @@
 2. 双击 `Start Desktop Reminder.vbs`，或从项目目录运行 `npm start` 以查看诊断日志。
 3. 用 `Edit` 选择要打开的 Task Document；保存后选择 `...` > `Reload reminders`。
 
-卡片每次启动默认显示 `Active`。`Ctrl+Alt+R`（或 `settings.shortcut.show`）恢复隐藏或最小化的卡片。
+卡片每次启动默认显示 `Active`。双击 Tray 图标，或按 `Ctrl+Alt+R`（或 `settings.shortcut.show`），恢复隐藏或最小化的卡片；已显示时聚焦已有卡片。单击 Tray 无动作。
 
 ## 编写 Task 与 Main Task
 

@@ -90,7 +90,7 @@ Windows 相关行为必须位于 Adapter 边界：无边框可调整卡片、窗
 单实例、Taskbar/Alt+Tab 提示、Tray 菜单与退出清理均不得渗入 Domain。平台 Adapter 应：
 
 - 将产品 Reference 中的卡片、主显示器、快捷键、窗口保存与恢复行为映射到宿主能力；
-- 让 Tray 仅作为可用时的菜单入口：单击无动作，菜单没有 `Hide`/`Show`；
+- 让 Tray 作为可用时的菜单和双击恢复入口：单击无动作，双击复用已有窗口恢复逻辑，菜单没有 `Hide`/`Show`；
 - 不用 `Always on Top` 或桌面嵌入破坏“普通窗口可覆盖卡片”的产品约束；
 - 将 `Win+D`、Tray 可见性、Taskbar 与 `Alt+Tab` 的宿主限制作为可验证平台结果，而不是由
   业务层伪造。
