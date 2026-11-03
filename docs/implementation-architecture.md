@@ -111,16 +111,18 @@ src\
 │  ├─ settings.js                  设置默认值与验证纯逻辑
 │  └─ window-bounds.js             边界纯逻辑
 ├─ application\
-│  ├─ reminder-service.js          提醒用例与持久化编排
+│  ├─ reminder-service.js          提醒用例、持久化编排与显式操作结果
 │  └─ settings-service.js          设置读取与回退
 ├─ infrastructure\
 │  ├─ file-reminder-repository.js
+│  ├─ task-document-repository.js
+│  ├─ task-operations.js           共享 Task 操作结果与 host 发布协调
 │  ├─ china-workday-schedule-repository.js
 │  ├─ json-store.js
 │  ├─ external-editor.js
 │  ├─ window-manager.js
 │  └─ tray-manager.js
-└─ renderer\                       index.html、renderer.js、styles.css
+└─ renderer\                       index.html、renderer.js、task-view-state.mjs、styles.css
 
 data\                              用户内容、设置、工作日表和可丢弃状态
 tests\                             node:test 与 Playwright Electron 测试
@@ -129,6 +131,112 @@ tests\                             node:test 与 Playwright Electron 测试
 `src\main.js` 通过 `app.requestSingleInstanceLock()` 实现单实例，创建服务与 Adapter，并将
 `DESKTOP_REMINDER_DATA_DIR` 仅作为测试/隔离运行的数据目录覆盖。它不解析 Markdown，
 也不处理 DOM。
+
+### Task Document 读写 interface
+
+生产 main 向 `ReminderService` 注入
+`TaskDocumentRepository(<dataDirectory>\tasks)`。Application 与测试在同一个 named
+interface 上协作，不再隐式兼容 unnamed 单文档接法：
+
+| 方法 | 使用事实 |
+| --- | --- |
+| `readAll()` | 返回 `{ documents: [{ name, markdown }], failedDocumentNames }`；目录读取失败 reject，单文档失败记录日志并隔离，保留健康文档。 |
+| `list()` | 返回直接 `.md` 常规文件名，保留现有发现顺序；空目录返回空列表，目录失败不是空目录。 |
+| `read(name)` | 从固定 `tasks` 目录读取指定文档的 UTF-8 内容；验证直接 Markdown 文件名，目标消失或读取失败交给 Application 恢复。 |
+| `write(name, markdown)` | 只写指定目标文档的 UTF-8 内容；拒绝无效路径，写入失败 reject，不保证失败前没有部分写入。 |
+
+Application 根据受控引用的 `taskDocumentName` 直接调用 named 读写，不猜测参数形状；
+先读取当前文档，再让纯 Domain 验证行号与预期 checkbox 状态、变换、写回，
+最后重新加载已持久化的实际内容。所有可操作 Task 的引用补全文档名，
+Main Task context 不成为可操作引用。部分结果、失败名称和错误优先级保持既有契约。
+
+`listTaskDocuments()` 直接委托 `list()`，不把缺失方法或目录失败伪装为空列表。
+main 的 Tray 列表读取继续记录诊断并按原有方式恢复；Card 的列表失败继续向调用方传播。
+main、Repository 与外部编辑器仍各自验证其入口，不将 Node 路径规则放进纯 Domain。
+
+`FileReminderRepository` 的固定单文件读写实现与有效测试保留，但生产不组合它，
+ReminderService 也不再把它当作隐式 adapter；这不是用户文件删除、创建或迁移。
+`tasks` 仍是唯一 Task 来源，不增加旧路径 fallback、排序、缓存、锁、watcher 或保存语义。
+本次只收紧既有 seam，使生产与测试学习同一种 interface，不新增转发 module 或通用框架。
+
+### Task 操作结果与发布协调
+
+Application 的 `ReminderService.load/toggle/reload` 返回显式内部结果：
+
+```text
+{ view: { groups, ungroupedItems }, error: null | { code, reference?, documentNames? } }
+```
+
+view 不附带非枚举操作错误属性。操作失败时，以实际恢复读取的 view 配合操作错误返回；
+恢复读取也失败时，操作 code 优先，并保留恢复结果中的失败文档名称。
+成功写入但重读失败仍是失败结果，不附带原操作 Target。
+Reload 的工作日错误优先于文档读取错误，同时保留失败文档名称。
+详细异常仍在 Domain/Application/Repository 原有诊断位置记录，不进入结果字段。
+既有 `error.code || fallback` 规则不变，未收录 code 使用 Renderer 的通用文案。
+
+`TaskOperations` 位于 Application 与 host 入口之间的共享 seam，提供
+`load(view, completedGrouping)`、`toggle(view, reference, completedGrouping)` 和
+`reload(view, completedGrouping)`，分组默认 `'date'`。输入由 main 权限侧校验，
+三方法向调用方返回纯 view，而不是上述内部 envelope。
+module 接收已有 `ReminderService`、成功/错误通知和 Tray 文档菜单刷新回调；
+不导入 Electron/DOM，也不复制 Markdown、文件或工作日规则。
+
+| 请求结果 | 发布与返回的程序次序 |
+| --- | --- |
+| load | 返回实际 view；即使内部结果有 error，也不发布操作事件。 |
+| toggle 成功 | 返回实际 view；不发布 changed，不清除既有 Banner/Target。 |
+| toggle 失败 | 以既有 code/reference 发布 `operation:error`，再返回实际 view；不增加文档名称。 |
+| Reload 成功 | 完成 Application 与 Tray 文档菜单刷新，发布 `reminders:changed`，再返回 view。 |
+| Reload 失败 | 完成 Application 与 Tray 文档菜单刷新，以 code/documentNames 发布错误，再返回 view。 |
+
+上述次序不保证 Renderer 收到事件与 invoke 结果的先后。Renderer 仍保留错误事件恢复 load、
+过时 toggle 结果恢复 load 和最新请求校验。成功 reminder Reload 清除 Banner/Target；
+成功 checkbox 操作不清除。设置、编辑器错误和文档列表不并入 Task 操作 module。
+
+Card 与 Tray 共用同一 Reload 用例。main 的原生菜单回调隔离 Electron `MenuItem` 等参数，
+使用已有默认 `'date'`；Card 仍传入自己的 Completed 分组，Tray 不同步这份短暂状态。
+原生菜单 click 不向 UI 返回 view，Card 则通过 changed 事件按自己的当前视图/分组重新加载。
+
+### Task 视图的短暂状态
+
+`src\renderer\task-view-state.mjs` 的 `createTaskViewState` 是无 DOM/Electron 依赖的闭包
+factory。它接收现有有限 `reminders` interface 和三个同步呈现回调：
+`onSelectionChanged({ view, completedGrouping })`、
+`onOperationErrorChanged({ code, documentNames } | null)`、
+`onRender(reminderView, { view, completedGrouping, errorReference })`。
+回调收到快照，不获得可写内部状态或请求版本。
+
+interface 只提供八个现有意图：
+`load()`、`toggle(reference)`、`reload()`、`changeView(view)`、
+`changeCompletedGrouping(grouping)`、`showOperationError(payload)`、
+`remindersChanged()`、`dismissOperationError()`。
+factory 同步呈现默认 Active/By date；选择操作先呈现选择，再 load。
+`changeView` 消费 main 已确认的 `view:changed`，不代替向 main 发出选择请求。
+Completed 分组离开后仍保留，且不与 Tray 同步或持久化。
+
+load/toggle 在发起时捕获当前选择并推进同一内部版本。旧 load 不呈现，
+旧 toggle 必须按当前选择重新 load，因为它可能已经写入磁盘。
+异步方法的 Promise 在本次结果处理后完成；旧 toggle 还等待它发起的恢复 load。
+这不保证其他并发请求已结束。invoke rejection 传播，不伪造视图、清错误或重试。
+Reload 仅等 host invoke，不推进版本、不使用返回视图，changed/error 事件独立决定恢复。
+
+错误事件先更新 Banner/Target，再 load；成功 reminders changed 先清 Banner/Target，
+再 load。成功 toggle 不清错误。settings/外部编辑器错误使用同一 Banner，
+module 保留原有 Renderer code fallback、文档名过滤和引用形状规则，不代替 main 的
+权限校验或 Application 的错误优先级。中文 catalog、文案和 Target 的三字段 DOM
+匹配属于 Renderer 呈现 adapter。
+
+关闭错误立即隐藏 Banner、清文案和内存 Target，但不 load/render；
+已经呈现的 Task 高亮在下一次被接受的实际 render 才消失。
+菜单 visible/aria、Task Note dialog/trigger/focus、settings 外观和控件 ID
+仍属于 DOM adapter。请求发起或拒旧不关闭 Task Note；实际 render 前关闭阅读框，
+不恢复即将重建的 trigger 焦点。用户主动关闭仍在 trigger 连接时恢复焦点。
+
+四类 preload 事件继续由 Renderer 注册一次。settings changed、初始化和 Reload settings
+的 invoke 路径均保留原有 applySettings 后 load，不去重事件/invoke。
+`index.html` 在 catalog 之后以原生 ESM 加载 `renderer.js`，它 import 同一 state module；
+Node interface 测试直接 import 该 module，不增加构建工具、依赖或生产测试入口。
+这使选择捕获、请求拒旧和错误恢复的知识集中到同一个 seam，而不搬走全部 DOM 状态。
 
 ### 当前 semantic IPC 映射
 
@@ -157,10 +265,10 @@ code 和已验证的可选引用。
 | --- | --- |
 | 分层 | `src\domain\` 不导入 Electron；`ReminderService` 与 `SettingsService` 编排 Repository；`infrastructure\` 接触 Node/Electron；`main.js` 组合。 |
 | 数据所有权 | `TaskDocumentRepository` 只读写固定 Task Document；工作日 Repository 只读；`SettingsService` 合并而不写 settings；`JsonStore` 仅保存 window state。 |
-| 写入真实性 | `ReminderService` 每次操作先读、验证、写入，再调用 `load()`；catch 分支记录错误并以磁盘内容构建 view。 |
+| 写入真实性 | `ReminderService` 每次操作先读、验证、写入，再调用 `load()`；catch 分支记录错误并以磁盘内容构建显式结果；`TaskOperations` 返回实际 view 并选择有限通知。 |
 | 安全能力 | `WindowManager` 使用 `contextIsolation: true`、`nodeIntegration: false` 和 `sandbox: true`；`ExternalEditor` 以配置 command 和已验证 Task Document 路径直接 `spawn`，不使用 shell。 |
 | 平台隔离 | `WindowManager` 管理 BrowserWindow、边界和快捷键恢复结果；`TrayManager` 创建唯一 Tray 与原生 `View` 菜单；两者都不含 Reminder Domain 规则。 |
-| 测试 | `node:test` 覆盖 Domain/Application/Infrastructure 的确定逻辑；`tests\e2e\desktop-reminder.spec.js` 以项目 Electron 测试稳定的 Preload、IPC 与 Renderer 流程。 |
+| 测试 | `node:test` 覆盖 Domain/Application/Infrastructure 与 `TaskOperations` interface；Electron 测试覆盖生产入口、原生 Reload callback 和真实 Preload/Renderer 的受控异步交错。 |
 
 维护当前实现时，改变以上契约或映射后应更新本文件；只替换技术栈而保留 Required contracts
 时，应更新“Current reference implementation”而非把参考技术提升为要求。

@@ -265,6 +265,107 @@ test('toggles a Sub-task alone and retains its Main Task context', async () => {
   await expect(window.getByText('Ready child', { exact: true })).toBeVisible();
 });
 
+test('keeps an operation error through successful toggle and clears it on successful Reload', async () => {
+  await fs.appendFile(path.join(dataDirectory, 'tasks', 'reminders.md'),
+    '- [ ] Broken recurring [start::2000-01-01] [repeat::workday:0]\n');
+  await reloadReminders();
+  await expect(window.getByLabel('Toggle Broken recurring')).toBeVisible();
+  await window.evaluate(() => {
+    globalThis.taskOperationErrors = [];
+    window.desktopReminder.events.onOperationError((error) => globalThis.taskOperationErrors.push(error));
+  });
+
+  await window.getByLabel('Toggle Broken recurring').click();
+  await expect(window.locator('#operation-error')).toBeVisible();
+  await expect(window.locator('#operation-error-message')).toContainText('RECURRENCE_REPEAT_MARKER_INVALID');
+  await expect(window.locator('.operation-error-target')).toContainText('Broken recurring');
+  await window.getByLabel('Toggle Ready child').check();
+  await expect(window.getByLabel('Toggle Ready child')).toHaveCount(0);
+  await expect(window.locator('#operation-error')).toBeVisible();
+  await expect(window.locator('.operation-error-target')).toContainText('Broken recurring');
+  const errors = await window.evaluate(() => globalThis.taskOperationErrors);
+  assert.equal(errors.length, 1);
+  assert.deepEqual(Object.keys(errors[0]).sort(), ['code', 'reference']);
+  assert.equal(errors[0].reference.taskDocumentName, 'reminders.md');
+  assert.equal(errors[0].reference.expectedCompleted, false);
+  assert.deepEqual(Object.keys(errors[0].reference).sort(), [
+    'expectedCompleted', 'lineNumber', 'taskDocumentName'
+  ]);
+
+  await reloadReminders();
+
+  await expect(window.locator('#operation-error')).toBeHidden();
+  await expect(window.locator('.operation-error-target')).toHaveCount(0);
+  assert.match(await fs.readFile(path.join(dataDirectory, 'tasks', 'reminders.md'), 'utf8'),
+    /- \[ \] Broken recurring \[start::2000-01-01\] \[repeat::workday:0\]/);
+});
+
+test('rejects invalid Task IPC inputs before operations or error publication', async () => {
+  const source = await fs.readFile(path.join(dataDirectory, 'tasks', 'reminders.md'), 'utf8');
+  const messages = await window.evaluate(async () => {
+    globalThis.taskOperationErrors = [];
+    window.desktopReminder.events.onOperationError((error) => globalThis.taskOperationErrors.push(error));
+    const requests = [
+      () => window.desktopReminder.reminders.load('invalid'),
+      () => window.desktopReminder.reminders.reload({ grouping: 'date' }),
+      () => window.desktopReminder.reminders.toggle('active', {
+        taskDocumentName: '..\\outside.md', lineNumber: 1, expectedCompleted: false
+      })
+    ];
+    const failures = [];
+    for (const request of requests) {
+      try {
+        await request();
+        throw new Error('Invalid IPC request unexpectedly succeeded.');
+      } catch (error) {
+        failures.push(error.message);
+      }
+    }
+    return failures;
+  });
+
+  assert.match(messages[0], /Reminder view must be active, completed, upcoming, or inbox\./);
+  assert.match(messages[1], /Completed reminder grouping must be date or type\./);
+  assert.match(messages[2], /Invalid reminder reference\./);
+  assert.deepEqual(await window.evaluate(() => globalThis.taskOperationErrors), []);
+  assert.equal(await fs.readFile(path.join(dataDirectory, 'tasks', 'reminders.md'), 'utf8'), source);
+});
+
+test('native Completed Reload ignores MenuItem arguments and preserves Card grouping', async () => {
+  await selectView('Completed');
+  await window.locator('#completed-grouping-toggle').click();
+  await window.locator('#completed-grouping-menu').getByRole('menuitem', { name: 'By type' }).click();
+  await expect(window.getByRole('heading')).toHaveText('Work');
+  await fs.appendFile(path.join(dataDirectory, 'tasks', 'reminders.md'),
+    '- [x] Native refreshed [completion::2026-11-03]\n');
+  await window.evaluate(() => {
+    globalThis.taskOperationErrors = [];
+    window.desktopReminder.events.onOperationError((error) => globalThis.taskOperationErrors.push(error));
+  });
+  await application.evaluate(({ Menu }) => {
+    globalThis.originalTaskMenuPopup = Menu.prototype.popup;
+    Menu.prototype.popup = function () { globalThis.taskOperationMenu = this; };
+  });
+  try {
+    await window.evaluate(() => window.desktopReminder.app.openContextMenu());
+    await application.evaluate(({ BrowserWindow }) => {
+      const item = globalThis.taskOperationMenu.items.find((entry) => entry.label === 'Reload reminders');
+      item.click(item, BrowserWindow.getAllWindows()[0], {});
+    });
+
+    await expect(window.getByText('Native refreshed', { exact: true })).toBeVisible();
+    await expect(window.locator('#completed-grouping-toggle')).toHaveText('By type');
+    await expect(window.getByRole('heading')).toHaveText('Work');
+    assert.deepEqual(await window.evaluate(() => globalThis.taskOperationErrors), []);
+  } finally {
+    await application.evaluate(({ Menu }) => {
+      Menu.prototype.popup = globalThis.originalTaskMenuPopup;
+      delete globalThis.originalTaskMenuPopup;
+      delete globalThis.taskOperationMenu;
+    });
+  }
+});
+
 async function selectView(label) {
   await window.locator('#view-toggle').click();
   await window.locator('#view-menu').getByRole('menuitem', { name: label }).click();

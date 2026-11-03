@@ -131,7 +131,7 @@ A recurrence validation or schedule error that blocks a Recurring Close until th
 _Avoid_: Fallback completion, guessed correction
 
 **Operation Error Banner**:
-A non-blocking, dismissible card banner that explains a user-triggered recoverable error and clears after the next successful operation, including a successful reminders reload.
+A non-blocking, dismissible card banner that explains a user-triggered recoverable error. A successful reminders reload clears the banner and its Task highlight; a successful checkbox operation does not clear them.
 _Avoid_: Error list, modal dialog
 
 **Error Code Catalog**:

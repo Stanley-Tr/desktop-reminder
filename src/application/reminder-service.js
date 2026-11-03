@@ -20,7 +20,7 @@ class ReminderService {
 
   async load(view, completedGrouping = 'date') {
     try {
-      const taskDocuments = await readTaskDocuments(this.reminderRepository);
+      const taskDocuments = await this.reminderRepository.readAll();
       const documents = taskDocuments.documents.map(({ name, markdown }) => ({
         name,
         document: parseReminders(markdown)
@@ -38,12 +38,15 @@ class ReminderService {
       if (view === 'completed' && completedGrouping === 'date') {
         sortCompletionDateGroups(reminderView.groups);
       }
-      return taskDocuments.failedDocumentNames.length > 0
-        ? attachOperationError(reminderView, 'TASK_DOCUMENT_LOAD_FAILED', undefined, taskDocuments.failedDocumentNames)
-        : reminderView;
+      return {
+        view: reminderView,
+        error: taskDocuments.failedDocumentNames.length > 0
+          ? { code: 'TASK_DOCUMENT_LOAD_FAILED', documentNames: taskDocuments.failedDocumentNames }
+          : null
+      };
     } catch (error) {
       console.error('Unable to load reminders.', error);
-      return attachOperationError(createEmptyReminderView(), 'REMINDER_LOAD_FAILED');
+      return { view: createEmptyReminderView(), error: { code: 'REMINDER_LOAD_FAILED' } };
     }
   }
 
@@ -51,38 +54,33 @@ class ReminderService {
     let document;
 
     try {
-      document = parseReminders(await readTaskDocument(this.reminderRepository, reference));
+      document = parseReminders(await this.reminderRepository.read(reference.taskDocumentName));
       const updatedMarkdown = hasRepeatMarker(document, reference) && !reference.expectedCompleted
         ? toggleRecurringReminder(document, reference, () => this.getWorkdaysForToggle())
         : toggleReminder(document, reference, formatLocalDate(this.now()));
-      await writeTaskDocument(this.reminderRepository, reference, updatedMarkdown);
+      await this.reminderRepository.write(reference.taskDocumentName, updatedMarkdown);
     } catch (error) {
       console.error('Unable to toggle reminder.', error);
-      return attachOperationError(
-        await this.load(view, completedGrouping),
-        error.code || 'REMINDER_TOGGLE_FAILED',
-        reference
-      );
+      const result = await this.load(view, completedGrouping);
+      return {
+        view: result.view,
+        error: { ...result.error, code: error.code || 'REMINDER_TOGGLE_FAILED', reference }
+      };
     }
 
     return this.load(view, completedGrouping);
   }
 
   async listTaskDocuments() {
-    if (typeof this.reminderRepository.list !== 'function') {
-      return [];
-    }
-
     return this.reminderRepository.list();
   }
 
   async reload(view, completedGrouping = 'date') {
     const errorCode = await this.loadWorkdaySchedule(true);
-    const reminderView = await this.load(view, completedGrouping);
-    const operationErrorCode = errorCode || reminderView.operationErrorCode;
-    return operationErrorCode
-      ? attachOperationError(reminderView, operationErrorCode)
-      : reminderView;
+    const result = await this.load(view, completedGrouping);
+    return errorCode
+      ? { view: result.view, error: { ...result.error, code: errorCode } }
+      : result;
   }
 
   async loadWorkdaySchedule(force) {
@@ -124,52 +122,6 @@ function createOperationError(code) {
   return error;
 }
 
-function attachOperationError(view, errorCode, reference, documentNames) {
-  Object.defineProperty(view, 'operationErrorCode', {
-    value: errorCode,
-    enumerable: false,
-    configurable: true
-  });
-  if (reference) {
-    Object.defineProperty(view, 'operationErrorReference', {
-      value: reference,
-      enumerable: false,
-      configurable: true
-    });
-  }
-  if (documentNames) {
-    Object.defineProperty(view, 'operationErrorDocumentNames', {
-      value: documentNames,
-      enumerable: false,
-      configurable: true
-    });
-  }
-  return view;
-}
-
-async function readTaskDocuments(reminderRepository) {
-  if (typeof reminderRepository.readAll === 'function') {
-    return reminderRepository.readAll();
-  }
-
-  return {
-    documents: [{ name: null, markdown: await reminderRepository.read() }],
-    failedDocumentNames: []
-  };
-}
-
-async function readTaskDocument(reminderRepository, reference) {
-  return reference.taskDocumentName
-    ? reminderRepository.read(reference.taskDocumentName)
-    : reminderRepository.read();
-}
-
-async function writeTaskDocument(reminderRepository, reference, markdown) {
-  return reference.taskDocumentName
-    ? reminderRepository.write(reference.taskDocumentName, markdown)
-    : reminderRepository.write(markdown);
-}
-
 function combineReminderViews(reminderViews, view) {
   const groups = [];
   const groupsByTitle = new Map();
@@ -207,10 +159,6 @@ function sortCompletionDateGroups(groups) {
 }
 
 function qualifyReminderView(reminderView, taskDocumentName) {
-  if (!taskDocumentName) {
-    return reminderView;
-  }
-
   return {
     ungroupedItems: reminderView.ungroupedItems.map((item) => qualifyReminderItem(item, taskDocumentName)),
     groups: reminderView.groups.map((group) => ({

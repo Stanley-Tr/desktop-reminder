@@ -5,6 +5,7 @@ const { SettingsService } = require('./application/settings-service');
 const { ExternalEditor } = require('./infrastructure/external-editor');
 const { ChinaWorkdayScheduleRepository } = require('./infrastructure/china-workday-schedule-repository');
 const { TaskDocumentRepository } = require('./infrastructure/task-document-repository');
+const { TaskOperations } = require('./infrastructure/task-operations');
 const { JsonStore } = require('./infrastructure/json-store');
 const { TrayManager } = require('./infrastructure/tray-manager');
 const { WindowManager } = require('./infrastructure/window-manager');
@@ -19,6 +20,7 @@ if (!hasSingleInstanceLock) {
   let trayManager;
   let windowManager;
   let reminderService;
+  let taskOperations;
   let settingsService;
   let externalEditor;
   let currentView = 'active';
@@ -47,6 +49,12 @@ if (!hasSingleInstanceLock) {
       undefined,
       new ChinaWorkdayScheduleRepository(path.join(dataDirectory, 'china-workdays.json'))
     );
+    taskOperations = new TaskOperations({
+      reminderService,
+      notifyChanged: () => windowManager.window?.webContents.send('reminders:changed'),
+      notifyOperationError: sendOperationError,
+      refreshTaskDocumentMenu: async () => trayManager.setTaskDocumentNames(await getTaskDocumentNames())
+    });
     settingsService = new SettingsService(
       new JsonStore(path.join(dataDirectory, 'settings.json'))
     );
@@ -63,7 +71,7 @@ if (!hasSingleInstanceLock) {
       onEditTaskDocument: openReminderEditor,
       taskDocumentNames: await getTaskDocumentNames(),
       onChangeView: changeView,
-      onReloadReminders: reloadReminders,
+      onReloadReminders: () => reloadReminders(),
       onReloadSettings: reloadSettings,
       onExit: exitApplication
     });
@@ -94,16 +102,16 @@ if (!hasSingleInstanceLock) {
   });
 
   function registerIpcHandlers() {
-    ipcMain.handle('reminders:load', (_event, view, completedGrouping) => reminderService.load(
+    ipcMain.handle('reminders:load', (_event, view, completedGrouping) => taskOperations.load(
       validateView(view),
       validateCompletedGrouping(completedGrouping)
     ));
-    ipcMain.handle('reminders:toggle', async (_event, view, reference, completedGrouping) => (
-      sendReminderOperationResult(await reminderService.toggle(
+    ipcMain.handle('reminders:toggle', (_event, view, reference, completedGrouping) => (
+      taskOperations.toggle(
         validateView(view),
         validateReminderReference(reference),
         validateCompletedGrouping(completedGrouping)
-      ))
+      )
     ));
     ipcMain.handle('reminders:change-view', (_event, view) => {
       changeView(view);
@@ -139,18 +147,7 @@ if (!hasSingleInstanceLock) {
   }
 
   async function reloadReminders(completedGrouping = 'date') {
-    const reminderView = await reminderService.reload(currentView, completedGrouping);
-    trayManager.setTaskDocumentNames(await getTaskDocumentNames());
-    if (reminderView.operationErrorCode) {
-      sendOperationError({
-        code: reminderView.operationErrorCode,
-        documentNames: reminderView.operationErrorDocumentNames
-      });
-      return reminderView;
-    }
-
-    windowManager.window?.webContents.send('reminders:changed');
-    return reminderView;
+    return taskOperations.reload(currentView, completedGrouping);
   }
 
   async function getTaskDocumentNames() {
@@ -172,16 +169,6 @@ if (!hasSingleInstanceLock) {
       sendOperationError({ code: settings.operationErrorCode });
     }
     return settings;
-  }
-
-  function sendReminderOperationResult(reminderView) {
-    if (reminderView.operationErrorCode) {
-      sendOperationError({
-        code: reminderView.operationErrorCode,
-        reference: reminderView.operationErrorReference
-      });
-    }
-    return reminderView;
   }
 
   function sendOperationError(operationError) {

@@ -31,18 +31,97 @@ test('file reminder repository reads and writes UTF-8 Markdown', async () => {
   });
 });
 
-test('task document repository reads only direct Markdown files and isolates file failures', async () => {
+test('task document repository reads only direct Markdown files and isolates file failures', async (t) => {
   await withTemporaryDirectory(async (directory) => {
     await fs.writeFile(path.join(directory, '工作.md'), '- [ ] First', 'utf8');
+    await fs.writeFile(path.join(directory, 'UPPER.MD'), '- [ ] Uppercase', 'utf8');
     await fs.writeFile(path.join(directory, 'notes.txt'), '- [ ] Ignored', 'utf8');
     await fs.mkdir(path.join(directory, 'nested'));
     await fs.writeFile(path.join(directory, 'nested', 'hidden.md'), '- [ ] Hidden', 'utf8');
+    await fs.mkdir(path.join(directory, 'ignored.md'));
+    await fs.writeFile(path.join(directory, 'broken.md'), '- [ ] Unreadable', 'utf8');
 
     const repository = new TaskDocumentRepository(directory);
+    const names = await repository.list();
+    const entries = await fs.readdir(directory, { withFileTypes: true });
+    assert.deepEqual(names.slice().sort(), ['UPPER.MD', 'broken.md', '工作.md'].sort());
+    assert.deepEqual(names, entries
+      .filter((entry) => entry.isFile() && path.extname(entry.name).toLowerCase() === '.md')
+      .map((entry) => entry.name));
+    const read = repository.read.bind(repository);
+    t.mock.method(repository, 'read', (name) => {
+      if (name === 'broken.md') {
+        return Promise.reject(new Error('read denied'));
+      }
+      return read(name);
+    });
+    const diagnostics = t.mock.method(console, 'error', () => {});
     const result = await repository.readAll();
 
-    assert.deepEqual(result.documents, [{ name: '工作.md', markdown: '- [ ] First' }]);
-    assert.deepEqual(result.failedDocumentNames, []);
+    const markdownByName = { '工作.md': '- [ ] First', 'UPPER.MD': '- [ ] Uppercase' };
+    assert.deepEqual(result.documents, names
+      .filter((name) => name !== 'broken.md')
+      .map((name) => ({ name, markdown: markdownByName[name] })));
+    assert.deepEqual(result.failedDocumentNames, ['broken.md']);
+    assert.equal(diagnostics.mock.calls.length, 1);
+    assert.equal(diagnostics.mock.calls[0].arguments[0], 'Unable to read Task Document: broken.md.');
+  });
+});
+
+test('task document repository reads and writes named UTF-8 Markdown at the exact target path', async () => {
+  await withTemporaryDirectory(async (directory) => {
+    const name = '工作.mD';
+    const targetPath = path.join(directory, name);
+    const otherPath = path.join(directory, 'other.md');
+    const otherBytes = Buffer.from('- [ ] 不改动\r\nUnknown text\r\n', 'utf8');
+    await fs.writeFile(targetPath, '- [ ] 原内容', 'utf8');
+    await fs.writeFile(otherPath, otherBytes);
+    const repository = new TaskDocumentRepository(directory);
+    const markdown = '- [ ] 完成 café 🙂\r\nUnknown text：保持。\r\n';
+
+    assert.equal(await repository.read(name), '- [ ] 原内容');
+    await repository.write(name, markdown);
+
+    assert.equal(await repository.read(name), markdown);
+    assert.deepEqual(await fs.readFile(targetPath), Buffer.from(markdown, 'utf8'));
+    assert.deepEqual(await fs.readFile(otherPath), otherBytes);
+    assert.deepEqual((await fs.readdir(directory)).sort(), ['other.md', name].sort());
+  });
+});
+
+test('task document repository distinguishes an empty directory from a directory read failure', async (t) => {
+  const diagnostics = t.mock.method(console, 'error', () => {});
+  await withTemporaryDirectory(async (directory) => {
+    const empty = new TaskDocumentRepository(directory);
+
+    assert.deepEqual(await empty.list(), []);
+    assert.deepEqual(await empty.readAll(), { documents: [], failedDocumentNames: [] });
+
+    const missing = new TaskDocumentRepository(path.join(directory, 'missing'));
+    await assert.rejects(missing.list(), { code: 'ENOENT' });
+    await assert.rejects(missing.readAll(), { code: 'ENOENT' });
+    assert.equal(diagnostics.mock.calls.length, 0);
+  });
+});
+
+test('task document repository rejects invalid names before reading or writing any path', async () => {
+  await withTemporaryDirectory(async (directory) => {
+    const targetPath = path.join(directory, 'work.md');
+    const originalBytes = Buffer.from('- [ ] 保持原样\r\n', 'utf8');
+    await fs.writeFile(targetPath, originalBytes);
+    const repository = new TaskDocumentRepository(directory);
+    const invalidNames = [
+      undefined, null, 1, {}, '', '.', '..', 'notes.txt',
+      '..\\work.md', 'nested\\work.md', path.resolve(directory, 'work.md')
+    ];
+
+    for (const name of invalidNames) {
+      await assert.rejects(async () => repository.read(name), TypeError);
+      await assert.rejects(async () => repository.write(name, '- [x] Changed'), TypeError);
+    }
+
+    assert.deepEqual(await fs.readFile(targetPath), originalBytes);
+    assert.deepEqual(await fs.readdir(directory), ['work.md']);
   });
 });
 

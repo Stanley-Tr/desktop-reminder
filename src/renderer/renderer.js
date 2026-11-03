@@ -1,3 +1,5 @@
+import { createTaskViewState } from './task-view-state.mjs';
+
 const reminderApi = window.desktopReminder;
 const content = document.querySelector('#content');
 const editButton = document.querySelector('#edit-reminders');
@@ -13,10 +15,6 @@ const operationError = document.querySelector('#operation-error');
 const operationErrorMessage = document.querySelector('#operation-error-message');
 const dismissOperationErrorButton = document.querySelector('#dismiss-operation-error');
 const card = document.querySelector('#card');
-let currentView = 'active';
-let operationErrorReference = null;
-let completedGrouping = 'date';
-let reminderRequestVersion = 0;
 let reminderInputId = 0;
 let taskNoteDialog = null;
 let taskNoteTrigger = null;
@@ -27,24 +25,25 @@ const views = [
   { value: 'upcoming', label: 'Upcoming' },
   { value: 'inbox', label: 'Inbox' }
 ];
+const taskViewState = createTaskViewState({
+  reminders: reminderApi.reminders,
+  onSelectionChanged: ({ view, completedGrouping }) => {
+    updateViewToggle(view);
+    updateCompletedGroupingControls(view, completedGrouping);
+  },
+  onOperationErrorChanged: presentOperationError,
+  onRender: renderReminders
+});
 
 reminderApi.events.onSettingsChanged((settings) => {
   applySettings(settings);
-  loadReminders();
+  taskViewState.load();
 });
-reminderApi.events.onRemindersChanged(async () => {
-  clearOperationError(true);
-  await loadReminders();
-});
-reminderApi.events.onViewChanged((view) => {
-  currentView = view;
-  updateViewToggle();
-  updateCompletedGroupingControls();
-  loadReminders();
-});
-reminderApi.events.onOperationError(showOperationError);
+reminderApi.events.onRemindersChanged(taskViewState.remindersChanged);
+reminderApi.events.onViewChanged(taskViewState.changeView);
+reminderApi.events.onOperationError(taskViewState.showOperationError);
 
-dismissOperationErrorButton.addEventListener('click', clearOperationError);
+dismissOperationErrorButton.addEventListener('click', taskViewState.dismissOperationError);
 
 editButton.addEventListener('click', async () => {
   const willOpen = taskDocumentMenu.hidden;
@@ -110,10 +109,10 @@ moreMenu.addEventListener('click', async (event) => {
   closeMenus();
   try {
     if (button.dataset.command === 'reload-reminders') {
-      await reminderApi.reminders.reload(completedGrouping);
+      await taskViewState.reload();
     } else if (button.dataset.command === 'reload-settings') {
       applySettings(await reminderApi.settings.reload());
-      await loadReminders();
+      await taskViewState.load();
     } else if (button.dataset.command === 'exit') {
       await reminderApi.app.exit();
     }
@@ -132,10 +131,8 @@ completedGroupingMenu.addEventListener('click', (event) => {
     return;
   }
 
-  completedGrouping = button.dataset.grouping;
-  updateCompletedGroupingControls();
   closeMenus();
-  loadReminders();
+  taskViewState.changeCompletedGrouping(button.dataset.grouping);
 });
 
 document.addEventListener('click', (event) => {
@@ -168,24 +165,16 @@ document.addEventListener('contextmenu', (event) => {
 
 async function initialize() {
   applySettings(await reminderApi.settings.reload());
-  await loadReminders();
+  await taskViewState.load();
 }
 
-async function loadReminders() {
-  const requestVersion = ++reminderRequestVersion;
-  const reminderView = await reminderApi.reminders.load(currentView, completedGrouping);
-  if (requestVersion === reminderRequestVersion) {
-    renderReminders(reminderView);
-  }
-}
-
-function renderReminders(reminderView) {
+function renderReminders(reminderView, { view, errorReference }) {
   closeTaskNoteDialog({ restoreFocus: false });
   content.replaceChildren();
   reminderInputId = 0;
 
   for (const item of reminderView.ungroupedItems) {
-    content.append(createReminderItem(item));
+    content.append(createReminderItem(item, errorReference));
   }
 
   for (const group of reminderView.groups) {
@@ -195,18 +184,18 @@ function renderReminders(reminderView) {
     section.append(heading);
 
     for (const item of group.items) {
-      section.append(createReminderItem(item));
+      section.append(createReminderItem(item, errorReference));
     }
 
     content.append(section);
   }
 
   if (content.childElementCount === 0) {
-    content.append(createEmptyState());
+    content.append(createEmptyState(view));
   }
 }
 
-function updateViewToggle() {
+function updateViewToggle(currentView) {
   viewToggle.textContent = views.find((view) => view.value === currentView).label;
   viewToggle.disabled = false;
   viewMenu.replaceChildren(...views.map((view) => {
@@ -222,7 +211,7 @@ function updateViewToggle() {
   }));
 }
 
-function updateCompletedGroupingControls() {
+function updateCompletedGroupingControls(currentView, completedGrouping) {
   const visible = currentView === 'completed';
   completedGroupingContainer.hidden = !visible;
   completedGroupingToggle.textContent = `By ${completedGrouping}`;
@@ -271,14 +260,14 @@ function closeMenus() {
   moreButton.setAttribute('aria-expanded', 'false');
 }
 
-function createReminderItem(item) {
+function createReminderItem(item, errorReference) {
   const isMainTask = item.taskType === 'main-task';
   const container = document.createElement('div');
   container.className = `reminder-item${item.taskType ? ` ${item.taskType}` : ''}`;
   if (!isMainTask) {
     container.title = item.reference.taskDocumentName;
   }
-  if (isOperationErrorTarget(item.reference)) {
+  if (isOperationErrorTarget(item.reference, errorReference)) {
     container.classList.add('operation-error-target');
   }
 
@@ -301,13 +290,7 @@ function createReminderItem(item) {
   checkbox.setAttribute('aria-label', `Toggle ${item.text}`);
   checkbox.addEventListener('change', async () => {
     checkbox.disabled = true;
-    const requestVersion = ++reminderRequestVersion;
-    const reminderView = await reminderApi.reminders.toggle(
-      currentView,
-      item.reference,
-      completedGrouping
-    );
-    renderMutationResult(requestVersion, reminderView);
+    await taskViewState.toggle(item.reference);
   });
 
   const label = document.createElement('label');
@@ -471,71 +454,40 @@ function createTaskNoteCloseIcon() {
   return icon;
 }
 
-function createEmptyState() {
+function createEmptyState(view) {
   const emptyState = document.createElement('section');
   emptyState.className = 'empty-state';
 
   const title = document.createElement('h2');
-  title.textContent = currentSettings.emptyState[`${viewSettingPrefix()}Title`];
+  title.textContent = currentSettings.emptyState[`${view}Title`];
   const message = document.createElement('p');
-  message.textContent = currentSettings.emptyState[`${viewSettingPrefix()}Message`];
+  message.textContent = currentSettings.emptyState[`${view}Message`];
 
   emptyState.append(title, message);
   return emptyState;
 }
 
-function showOperationError(operationErrorPayload) {
-  const code = typeof operationErrorPayload?.code === 'string'
-    ? operationErrorPayload.code
-    : 'OPERATION_FAILED';
-  operationErrorReference = isReminderReference(operationErrorPayload?.reference)
-    ? operationErrorPayload.reference
-    : null;
+function presentOperationError(error) {
+  if (error === null) {
+    operationError.hidden = true;
+    operationErrorMessage.textContent = '';
+    return;
+  }
+
+  const { code, documentNames } = error;
   const message = window.operationErrorMessages[code] || '操作失败，请检查 Terminal 日志。';
-  const documentNames = Array.isArray(operationErrorPayload?.documentNames)
-    ? operationErrorPayload.documentNames.filter((name) => typeof name === 'string')
-    : [];
   operationErrorMessage.textContent = documentNames.length > 0
     ? `[${code}] ${message} ${documentNames.join('、')}`
     : `[${code}] ${message}`;
   operationError.hidden = false;
-  loadReminders();
 }
 
-function clearOperationError(clearTarget = false) {
-  operationError.hidden = true;
-  operationErrorMessage.textContent = '';
-  if (clearTarget) {
-    operationErrorReference = null;
-  }
-}
-
-function isOperationErrorTarget(reference) {
+function isOperationErrorTarget(reference, errorReference) {
   return reference !== undefined
-    && operationErrorReference !== null
-    && reference.taskDocumentName === operationErrorReference.taskDocumentName
-    && reference.lineNumber === operationErrorReference.lineNumber
-    && reference.expectedCompleted === operationErrorReference.expectedCompleted;
-}
-
-function renderMutationResult(requestVersion, reminderView) {
-  if (requestVersion === reminderRequestVersion) {
-    renderReminders(reminderView);
-    return;
-  }
-
-  loadReminders();
-}
-
-function isReminderReference(reference) {
-  return typeof reference?.taskDocumentName === 'string'
-    && Number.isInteger(reference.lineNumber)
-    && reference.lineNumber > 0
-    && typeof reference.expectedCompleted === 'boolean';
-}
-
-function viewSettingPrefix() {
-  return currentView;
+    && errorReference !== null
+    && reference.taskDocumentName === errorReference.taskDocumentName
+    && reference.lineNumber === errorReference.lineNumber
+    && reference.expectedCompleted === errorReference.expectedCompleted;
 }
 
 let currentSettings;
@@ -561,6 +513,4 @@ function applySettings(settings) {
   rootStyle.setProperty('--checkbox-hover-color', settings.checkbox.hoverColor);
 }
 
-updateViewToggle();
-updateCompletedGroupingControls();
 initialize().catch((error) => console.error('Unable to initialize renderer.', error));

@@ -35,9 +35,14 @@
 | Task tree | 在一棵 plain Main Task tree 中分别完成各个 Sub-task；检查 legacy checkbox Main。 | 只写入被点击的 Sub-task；每个视图只显示匹配子项及无 checkbox Main context；legacy checkbox Main 不形成树、不被改写。 |
 | Task Note | 在独立 Task 与 Main Task 后按零缩进 `[note]`/`[/note]` 写有效正文；尝试空正文、重复/缺少 delimiter、错误缩进和 Sub-task 候选；Reload 后打开标记并关闭或恢复 host。 | 只有有效独立 Task 或已投影的 Main Task 有标记；标记在文本后、显示日期前；阅读框按段落显示普通文本且可通过关闭按钮、backdrop 或 Escape 退出；无效候选不阻止 Reload 或出现标记；关闭/恢复 host 仅改 checkbox 行并保留有效 Note 字节不变。 |
 | start 与三种循环 | 检查 future、无效和重复 start；分别关闭 week、month、workday 循环 Task。 | 首个 lowercase start 决定视图；Upcoming 显示一个 start，普通 Active/Inbox 不显示日期；有效循环仅更新唯一 start、保持未完成，并在 Active/Upcoming 显示一次 Schedule Anchor。 |
-| 循环拒绝 | 操作重复/无效 start、无效 repeat、树内 repeat、无效或耗尽 workday。 | 不写入、不降级为普通完成；返回稳定 error code 与中文指引；关联 Task 高亮直到成功 `Reload reminders`。 |
+| 循环拒绝 | 操作重复/无效 start、无效 repeat、树内 repeat、无效或耗尽 workday。 | 不写入、不降级为普通完成；返回稳定 error code 与中文指引；当前视图中匹配引用的 Task 高亮。成功 `Reload reminders` 清除错误；主动关闭见下表。 |
 | Reload 范围 | 在外部编辑器中保存 reminders、workdays、settings，分别调用两个 Reload。 | 保存本身不刷新；`Reload reminders` 同时刷新 reminders/workdays；`Reload settings` 只应用设置。成功 reminder Reload 清除错误 banner 与高亮。 |
 | 写入/加载失败 | 模拟拒绝写入、丢失 reminders、无效 settings 或 state。 | 不显示虚假成功；写入失败后卡片重读实际磁盘；可恢复命令错误有稳定 code 与日志；设置/state 回退不使应用崩溃。 |
+| 操作结果与错误清除 | 操作失败后完成另一 Task，再成功 Reload；分别安排错误事件和 invoke 结果先到。 | 成功 checkbox 操作不清除既有 Banner/Target，成功 reminder Reload 才清除；显示实际恢复视图，过时结果不覆盖当前视图/分组。 |
+| 原生 Completed Reload | 在 Completed By type 下从原生菜单 Reload。 | 原生 MenuItem 不被当作 Completed 分组；Card 保持 By type 并刷新数据。自动化 callback 验证不代替 Windows Shell 鼠标点击验证。 |
+| 关闭错误 | 在有 Target 的 Banner 上点击 Dismiss，再等待下一次实际 render。 | Banner 和文案立即消失；已呈现的高亮暂时保留。关闭操作本身不 load/render；下一次被接受的 render 不再投影原 Target。 |
+| Task Note 与异步呈现 | 打开阅读框，从原生入口切换 view，依次完成旧、新 load。 | 等待或拒绝旧结果不关闭阅读框；实际 render 先关闭且不恢复将被重建的 trigger 焦点。用户主动关闭仍按既有规则恢复连接的 trigger 焦点。 |
+| 共享错误与设置次序 | 发出非 Task/未知错误，分别安排 settings changed 与 Reload settings invoke 先到。 | 共享 Banner 保留 code fallback/文档名过滤；无效 Target 在实际 render 消失。两条 settings 路径均应用设置并 load，使用当前 view 的空状态文案，不主动清错。 |
 | 窗口状态 | 移动、调整大小、退出、重启；再使用无效和完全离屏 state。 | 有效边界恢复；失效状态回退主显示器右下角和默认尺寸；最小尺寸得到尊重。 |
 
 ## 3. 验证安全与跨边界能力
@@ -81,6 +86,32 @@ npm test
 该命令先执行 `node --test`，再执行项目配置的 `playwright test`。Playwright 使用项目
 Electron 和 `DESKTOP_REMINDER_DATA_DIR` 隔离 fixture，不下载 Chromium、Firefox 或 WebKit；
 失败时，忽略的 `test-results\` 保留 screenshot 与 trace。
+
+`tests\task-view-state.test.mjs` 直接 import 生产 state module，使用受控 Promise 和呈现
+adapter 验证当前选择、load/toggle 不同失效策略、Reload 事件权威、错误/Target、
+dismiss 的无 render 语义、快照隔离及 rejection 传播，不读取内部请求版本。
+`tests\task-operations.test.js` 使用临时 Task Documents 和受控 adapter 验证实际写回、
+部分失败与发布次序。`tests\e2e\task-operation-ordering.spec.js` 使用隔离 Electron
+测试入口、真实 preload/Renderer 和测试 Application adapter 控制未完成结果与事件；
+测试 preload 使用未改动的生产源码，并附加测试专用的下一任务回复观察器，
+确保过时或被忽略的 invoke 结果已在 Renderer 消费后再断言。
+该 suite 另覆盖 dismiss 延迟高亮、共享非 Task/未知错误、settings 两条路径、
+Completed 分组保留，以及 Task Note 在等待/拒旧/实际 render 中的生命周期。
+它不修改生产 Renderer/preload、不提供生产测试 channel，也不下载额外浏览器。
+
+`tests\application-services.test.js` 使用 named Task Document adapter 验证聚合、目标读写、
+列表委托和失败传播，保留实际重读与工作日错误优先级；旧 unnamed 接法不再作为
+Application 契约。`tests\infrastructure.test.js` 验证 named 直接 UTF-8 读写、路径拒绝、
+空目录与目录失败，并保留旧单文件 Repository 和工作日表的有效测试。
+`tests\task-operations.test.js` 的目标隔离场景让两个文档拥有相同 Task 文字与行号，
+在完成/恢复后比较目标内容和非目标文档原始字节，验证未知文本与已有换行不变。
+目录失败、目标消失、写入/部分写入及成功写后重读失败不能用空结果或计划视图代替。
+
+只运行上述 Task Document、操作与视图状态的 Node 回归：
+
+```powershell
+node --test tests\application-services.test.js tests\infrastructure.test.js tests\task-operations.test.js tests\task-view-state.test.mjs
+```
 
 若只需运行现有 Electron 端到端套件：
 
