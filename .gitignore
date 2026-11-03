@@ -8,3 +8,5 @@ data/tasks/
 data/settings.json
 test-results/
 playwright-report/
+skills-lock.json
+.archify/
