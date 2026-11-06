@@ -8,31 +8,41 @@ const projectDirectory = path.resolve(__dirname, '..', '..');
 let application;
 let directory;
 let window;
+let configuration;
 
 test.beforeEach(async () => {
   directory = await fs.mkdtemp(path.join(os.tmpdir(), 'desktop-reminder-ordering-'));
-  const entryPath = path.join(directory, 'main.cjs');
   const preloadPath = path.join(directory, 'observed-preload.js');
   const productionPreload = await fs.readFile(path.join(projectDirectory, 'src', 'preload.js'), 'utf8');
   await fs.writeFile(preloadPath, `
 const observedIpcRenderer = require('electron').ipcRenderer;
 const originalObservedInvoke = observedIpcRenderer.invoke.bind(observedIpcRenderer);
 observedIpcRenderer.invoke = async (channel, ...args) => {
-  const result = await originalObservedInvoke(channel, ...args);
-  window.postMessage({ type: 'task-operation-reply', channel }, '*');
-  return result;
+  try {
+    return await originalObservedInvoke(channel, ...args);
+  } finally {
+    window.postMessage({ type: 'task-operation-reply', channel }, '*');
+  }
 };
 ${productionPreload}`);
-  const configuration = {
+  configuration = {
     htmlPath: path.join(projectDirectory, 'src', 'renderer', 'index.html'),
     preloadPath,
     settingsPath: path.join(projectDirectory, 'src', 'domain', 'settings.js'),
     initialView: taskView('First')
   };
-  await fs.writeFile(entryPath, createTestApplication(configuration));
+  await launchHarness();
+});
+
+async function launchHarness({ holdInitialLoads = false } = {}) {
+  const entryPath = path.join(directory, 'main.cjs');
+  await fs.writeFile(entryPath, createTestApplication({ ...configuration, holdInitialLoads }));
   application = await electron.launch({ executablePath: require('electron'), args: [entryPath] });
   window = await application.firstWindow();
-  await expect(window.getByLabel('Toggle First')).toBeVisible();
+  await expect(window.locator('#view-toggle')).toBeVisible();
+  if (!holdInitialLoads) {
+    await expect(window.getByLabel('Toggle First')).toBeVisible();
+  }
   await window.evaluate(() => {
     globalThis.taskOperationReplies = [];
     window.addEventListener('message', (event) => {
@@ -41,7 +51,7 @@ ${productionPreload}`);
       }
     });
   });
-});
+}
 
 test.afterEach(async () => {
   await application?.close();
@@ -130,6 +140,77 @@ test('outdated toggle and load results do not overwrite a changed view and Compl
   await expect(window.getByLabel('Toggle Old active')).toHaveCount(0);
   await expect(window.getByLabel('Toggle Outdated date')).toHaveCount(0);
 });
+
+test('obsolete rejected load cannot freeze a newer confirmed view through real preload', async () => {
+  await application.evaluate(() => { globalThis.taskOperationHarness.holdLoads = true; });
+  await sendViewChanged('upcoming');
+  await waitForRequest('load', { view: 'upcoming' });
+  await sendViewChanged('inbox');
+  await resolveRequest('load', taskView('Confirmed Inbox'), { view: 'inbox' });
+  await expect(window.getByLabel('Toggle Confirmed Inbox')).toBeVisible();
+  const diagnostic = window.waitForEvent('console', (message) => (
+    message.type() === 'error' && message.text().includes('Obsolete Upcoming read failed')
+  ));
+
+  await rejectRequest('load', 'Obsolete Upcoming read failed', { view: 'upcoming' });
+  await diagnostic;
+
+  assert.equal(await window.locator('#content').evaluate((element) => element.inert), false);
+  await expect(window.locator('#operation-error')).toBeHidden();
+  await expect(window.locator('#request-status')).toBeHidden();
+  await expect(window.locator('#view-toggle')).toHaveText('Inbox');
+  await expect(window.getByLabel('Toggle Confirmed Inbox')).toBeEnabled();
+});
+
+test('obsolete rejected initial load cannot display a startup failure after a newer view succeeds', async () => {
+  await application.close();
+  await launchHarness({ holdInitialLoads: true });
+  await waitForRequest('load', { view: 'active' });
+  await sendViewChanged('inbox');
+  await resolveRequest('load', taskView('Confirmed after startup'), { view: 'inbox' });
+  const diagnostic = window.waitForEvent('console', (message) => (
+    message.type() === 'error' && message.text().includes('Obsolete initial read failed')
+  ));
+
+  await rejectRequest('load', 'Obsolete initial read failed', { view: 'active' });
+  await diagnostic;
+
+  assert.equal(await window.locator('#content').evaluate((element) => element.inert), false);
+  await expect(window.locator('#operation-error')).toBeHidden();
+  await expect(window.locator('#request-status')).toBeHidden();
+  await expect(window.getByLabel('Toggle Confirmed after startup')).toBeEnabled();
+});
+
+test('current rejected load remains visible and prevents acting on unconfirmed content', async () => {
+  await application.evaluate(() => { globalThis.taskOperationHarness.holdLoads = true; });
+  await sendViewChanged('upcoming');
+  await rejectRequest('load', 'Current read failed', { view: 'upcoming' });
+
+  assert.equal(await window.locator('#content').evaluate((element) => element.inert), true);
+  await expect(window.locator('#operation-error-message')).toContainText('FRONTEND_REQUEST_FAILED');
+  await expect(window.locator('#request-status')).toContainText('未确认');
+});
+
+for (const kind of ['toggle', 'reload']) {
+  test(`obsolete rejected ${kind} cannot freeze a newer confirmed view`, async () => {
+    if (kind === 'toggle') {
+      await window.getByLabel('Toggle First').click();
+    } else {
+      await window.locator('#more-actions').click();
+      await window.getByRole('menuitem', { name: 'Reload reminders' }).click();
+    }
+    await waitForRequest(kind);
+    await application.evaluate(() => { globalThis.taskOperationHarness.holdLoads = true; });
+    await sendViewChanged('inbox');
+    await resolveRequest('load', taskView('Confirmed Inbox'), { view: 'inbox' });
+    await rejectRequest(kind, `Obsolete ${kind} failed`);
+
+    assert.equal(await window.locator('#content').evaluate((element) => element.inert), false);
+    await expect(window.locator('#operation-error')).toBeHidden();
+    await expect(window.locator('#request-status')).toBeHidden();
+    await expect(window.getByLabel('Toggle Confirmed Inbox')).toBeEnabled();
+  });
+}
 
 test('dismiss clears the Banner immediately but keeps the rendered Target until the next accepted render', async () => {
   await sendError();
@@ -301,11 +382,7 @@ async function waitForRequest(kind, filter = {}) {
 
 async function resolveRequest(kind, view, filter = {}) {
   await waitForRequest(kind, filter);
-  const channel = kind === 'settings' ? 'settings:reload' : `reminders:${kind}`;
-  const received = await window.evaluate((channel) => (
-    globalThis.taskOperationReplies.filter((reply) => reply === channel).length
-  ), channel);
-  await application.evaluate((_electron, { kind, view, filter }) => {
+  await observeReply(kind, () => application.evaluate((_electron, { kind, view, filter }) => {
     const harness = globalThis.taskOperationHarness;
     const index = harness.pending.findIndex((request) => request.kind === kind
       && Object.entries(filter).every(([key, value]) => request[key] === value));
@@ -313,7 +390,28 @@ async function resolveRequest(kind, view, filter = {}) {
       throw new Error(`No pending ${kind} request.`);
     }
     harness.pending.splice(index, 1)[0].resolve(view);
-  }, { kind, view, filter });
+  }, { kind, view, filter }));
+}
+
+async function rejectRequest(kind, message, filter = {}) {
+  await waitForRequest(kind, filter);
+  await observeReply(kind, () => application.evaluate((_electron, { kind, message, filter }) => {
+    const harness = globalThis.taskOperationHarness;
+    const index = harness.pending.findIndex((request) => request.kind === kind
+      && Object.entries(filter).every(([key, value]) => request[key] === value));
+    if (index < 0) {
+      throw new Error(`No pending ${kind} request.`);
+    }
+    harness.pending.splice(index, 1)[0].reject(new Error(message));
+  }, { kind, message, filter }));
+}
+
+async function observeReply(kind, reply) {
+  const channel = kind === 'settings' ? 'settings:reload' : `reminders:${kind}`;
+  const received = await window.evaluate((channel) => (
+    globalThis.taskOperationReplies.filter((reply) => reply === channel).length
+  ), channel);
+  await reply();
   // The next-task acknowledgement follows the Renderer promise handlers, including ignored results.
   await expect.poll(() => window.evaluate((channel) => (
     globalThis.taskOperationReplies.filter((reply) => reply === channel).length
@@ -371,14 +469,14 @@ const configuration = ${JSON.stringify(configuration)};
 const { DEFAULT_SETTINGS } = require(configuration.settingsPath);
 app.setPath('userData', path.join(__dirname, 'user-data'));
 const harness = globalThis.taskOperationHarness = {
-  holdLoads: false,
+  holdLoads: configuration.holdInitialLoads,
   holdSettings: false,
   settings: DEFAULT_SETTINGS,
   views: { active: configuration.initialView },
   pending: []
 };
 function pending(kind, fields) {
-  return new Promise(resolve => harness.pending.push({ kind, ...fields, resolve }));
+  return new Promise((resolve, reject) => harness.pending.push({ kind, ...fields, resolve, reject }));
 }
 ipcMain.handle('settings:reload', () => harness.holdSettings ? pending('settings', {}) : harness.settings);
 ipcMain.handle('reminders:load', (_event, view, completedGrouping) => harness.holdLoads

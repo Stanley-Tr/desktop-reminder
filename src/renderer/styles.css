@@ -17,17 +17,17 @@
   --checkbox-accent-color: #4a79b8;
   --checkbox-hover-color: #315f9e;
   --chrome-ink: #1e2938;
-  --chrome-muted: #526274;
-  --chrome-line: rgba(58, 75, 96, 0.2);
+  --chrome-muted: color-mix(in srgb, var(--item-color) 90%, var(--background-color));
+  --chrome-line: rgba(58, 75, 96, 0.14);
   --chrome-surface: #f8fafc;
   --chrome-surface-hover: #ffffff;
-  --command-height: 30px;
+  --command-height: 28px;
   --command-radius: 6px;
-  --command-border: rgba(58, 75, 96, 0.24);
-  --command-hover-border: rgba(0, 103, 192, 0.5);
+  --command-border: rgba(58, 75, 96, 0.16);
+  --command-hover-border: var(--checkbox-hover-color);
   --command-active-surface: #e8f2fc;
-  --chrome-shadow: rgba(0, 0, 0, 0.17);
-  --focus-ring: rgba(0, 103, 192, 0.54);
+  --chrome-shadow: rgba(0, 0, 0, 0.1);
+  --focus-ring: var(--checkbox-accent-color);
   color: var(--item-color);
   font-family: var(--font-family);
 }
@@ -52,20 +52,23 @@ body {
   box-sizing: border-box;
   width: 100%;
   height: 100%;
+  display: flex;
+  flex-direction: column;
   padding: 0 var(--outer-padding) var(--outer-padding);
-  border: 1px solid rgba(255, 255, 255, 0.9);
+  border: 1px solid var(--chrome-line);
   border-radius: var(--card-radius);
-  background: color-mix(in srgb, var(--background-color) 72%, #ffffff);
-  box-shadow: 0 12px 20px var(--chrome-shadow), 0 2px 5px rgba(0, 0, 0, 0.08), inset 0 1px rgba(255, 255, 255, 0.96);
+  background: color-mix(in srgb, var(--background-color) calc(var(--background-opacity) * 100%), transparent);
+  box-shadow: 0 6px 16px var(--chrome-shadow);
   -webkit-app-region: no-drag;
 }
 
 .drag-handle {
   height: 18px;
+  flex: 0 0 18px;
   box-sizing: border-box;
   margin: 0 calc(-1 * var(--outer-padding)) 6px;
   border-radius: var(--card-radius) var(--card-radius) 4px 4px;
-  background: #d6e9fb;
+  background: color-mix(in srgb, var(--item-color) 4%, transparent);
   cursor: move;
   -webkit-app-region: drag;
 }
@@ -73,7 +76,8 @@ body {
 .content {
   box-sizing: border-box;
   width: 100%;
-  height: calc(100% - 76px);
+  min-height: 0;
+  flex: 1;
   overflow-x: hidden;
   overflow-y: auto;
   padding-right: 5px;
@@ -96,11 +100,12 @@ body {
 }
 
 .operation-error {
-  position: absolute;
-  z-index: 3;
-  top: var(--outer-padding);
-  right: var(--outer-padding);
-  left: var(--outer-padding);
+  flex: 0 1 auto;
+  max-height: 30%;
+  min-height: 0;
+  box-sizing: border-box;
+  overflow-y: auto;
+  margin-bottom: 8px;
   display: flex;
   align-items: flex-start;
   gap: 8px;
@@ -108,7 +113,6 @@ body {
   border: 1px solid rgba(157, 61, 42, 0.34);
   border-radius: 9px;
   background: rgba(255, 246, 243, 0.98);
-  box-shadow: 0 7px 16px rgba(115, 51, 38, 0.1);
   color: #803625;
   font-size: 13px;
   line-height: 1.35;
@@ -121,6 +125,8 @@ body {
 
 .operation-error span {
   flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .operation-error button,
@@ -130,20 +136,20 @@ body {
   border: 1px solid var(--command-border);
   border-radius: var(--command-radius);
   background: var(--chrome-surface);
-  box-shadow: 0 1px 2px rgba(31, 45, 62, 0.11), inset 0 1px rgba(255, 255, 255, 0.92);
   color: var(--chrome-ink);
   cursor: pointer;
   font-family: var(--font-family);
   font-size: 13px;
-  font-weight: 650;
+  font-weight: 500;
   letter-spacing: 0;
   line-height: 1;
-  transition: background-color 160ms ease-out, border-color 160ms ease-out, box-shadow 160ms ease-out, transform 160ms ease-out;
+  transition: background-color 120ms ease-out, border-color 120ms ease-out;
   -webkit-app-region: no-drag;
 }
 
 .operation-error button {
   width: var(--command-height);
+  flex: 0 0 var(--command-height);
   padding: 0;
   color: #803625;
   font-size: 18px;
@@ -154,40 +160,33 @@ body {
 .reminder-item input:focus-visible,
 .task-note-trigger:focus-visible,
 .task-note-dialog-close:focus-visible {
-  outline: 3px solid var(--focus-ring);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 
 .view-controls {
-  position: absolute;
-  bottom: var(--outer-padding);
-  left: var(--outer-padding);
+  flex: 0 0 auto;
+  margin-top: 12px;
   display: flex;
   align-items: center;
-  width: calc(100% - (var(--outer-padding) * 2));
-  gap: 8px;
+  width: 100%;
+  gap: 6px;
   -webkit-app-region: no-drag;
 }
 
 .card-control {
-  padding: 6px 12px;
+  padding: 6px 9px;
 }
 
 .operation-error button:hover,
 .card-control:hover {
   border-color: var(--command-hover-border);
   background: var(--chrome-surface-hover);
-  box-shadow: 0 3px 7px rgba(31, 45, 62, 0.13), inset 0 1px rgba(255, 255, 255, 0.95);
 }
 
 .operation-error button:hover {
   border-color: rgba(180, 52, 34, 0.48);
   background: #fff0ed;
-}
-
-.operation-error button:active,
-.card-control:active {
-  transform: scale(0.97) translateY(1px);
 }
 
 .card-control:disabled {
@@ -202,10 +201,9 @@ body {
 .view-toggle[aria-expanded="true"],
 .more-button[aria-expanded="true"],
 #edit-reminders[aria-expanded="true"] {
-  border-color: rgba(0, 103, 192, 0.62);
+  border-color: var(--checkbox-accent-color);
   background: var(--command-active-surface);
-  color: #005a9e;
-  box-shadow: 0 3px 8px rgba(31, 45, 62, 0.14), inset 0 1px rgba(255, 255, 255, 0.96);
+  color: var(--chrome-ink);
 }
 
 .more-container {
@@ -225,7 +223,7 @@ body {
   min-width: var(--command-height);
   padding: 0;
   color: var(--chrome-muted);
-  font-weight: 750;
+  font-weight: 500;
   letter-spacing: 0.04em;
 }
 
@@ -238,6 +236,7 @@ body {
   z-index: 2;
   bottom: calc(100% + 8px);
   min-width: 156px;
+  max-width: calc(100vw - (var(--outer-padding) * 2));
   max-height: calc(100vh - (var(--outer-padding) * 2) - 42px);
   box-sizing: border-box;
   overflow-y: auto;
@@ -261,6 +260,7 @@ body {
   font: inherit;
   font-size: 13px;
   text-align: left;
+  overflow-wrap: anywhere;
   -webkit-app-region: no-drag;
 }
 
@@ -270,16 +270,12 @@ body {
 }
 
 .card-menu button[aria-current="true"] {
-  background: #0067c0;
-  color: white;
-  box-shadow: inset 0 1px rgba(255, 255, 255, 0.2);
+  background: color-mix(in srgb, var(--checkbox-accent-color) 12%, var(--chrome-surface));
+  color: var(--chrome-ink);
+  font-weight: 600;
 }
 
 @media (max-width: 330px) {
-  .content {
-    height: calc(100% - 92px);
-  }
-
   .view-controls {
     flex-wrap: wrap;
     row-gap: 6px;
@@ -310,26 +306,21 @@ h2 {
   align-items: center;
   gap: 9px;
   margin: 0 0 calc(var(--item-spacing) + 2px);
-  color: #162f4d;
-  font-size: calc(var(--group-font-size) + 2px);
-  font-weight: 750;
-  letter-spacing: -0.018em;
+  color: var(--group-color);
+  font-size: var(--group-font-size);
+  font-weight: var(--group-font-weight);
+  letter-spacing: 0;
   line-height: 1.2;
-}
-
-section:not(.empty-state) h2::after {
-  height: 1px;
-  flex: 1;
-  content: "";
-  background: linear-gradient(90deg, rgba(0, 103, 192, 0.28), transparent);
+  overflow-wrap: anywhere;
 }
 
 .reminder-item {
   display: flex;
   align-items: flex-start;
-  gap: calc(var(--checkbox-text-spacing) + 1px);
-  margin: 0 0 calc(var(--item-spacing) + 1px);
-  color: #34465b;
+  gap: var(--checkbox-text-spacing);
+  margin: 0 0 var(--item-spacing);
+  border-radius: 6px;
+  color: var(--item-color);
   font-size: var(--item-font-size);
   line-height: 1.48;
   overflow-wrap: anywhere;
@@ -349,19 +340,27 @@ section:not(.empty-state) h2::after {
   background-repeat: no-repeat;
   background-size: 11px 11px;
   cursor: pointer;
-  box-shadow: 0 1px 2px rgba(31, 45, 62, 0.11);
-  transition: border-color 140ms ease-out, background-color 140ms ease-out, box-shadow 140ms ease-out;
+  transition: border-color 120ms ease-out, background-color 120ms ease-out;
 }
 
 .reminder-item input:checked {
-  border-color: #0067c0;
-  background-color: #0067c0;
+  border-color: var(--checkbox-accent-color);
+  background-color: var(--checkbox-accent-color);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3 8 3 3 7-7' fill='none' stroke='white' stroke-linecap='round' stroke-linejoin='round' stroke-width='2.3'/%3E%3C/svg%3E");
-  box-shadow: 0 1px 3px rgba(0, 103, 192, 0.3);
 }
 
 .reminder-item input:hover {
-  border-color: #0067c0;
+  border-color: var(--checkbox-hover-color);
+}
+
+.reminder-item:has(input:focus-visible),
+.reminder-item:has(.task-note-trigger:focus-visible) {
+  background: color-mix(in srgb, var(--checkbox-accent-color) 10%, transparent);
+}
+
+.reminder-item input:disabled {
+  cursor: progress;
+  opacity: 0.6;
 }
 
 .reminder-item > .reminder-item-text {
@@ -376,19 +375,19 @@ section:not(.empty-state) h2::after {
 
 .task-note-trigger {
   display: inline-grid;
-  width: 18px;
-  height: 18px;
+  width: 24px;
+  height: 24px;
   place-items: center;
   margin-left: 4px;
   padding: 0;
   border: 0;
   border-radius: 4px;
-  color: #176da8;
+  color: var(--chrome-muted);
   background: transparent;
   cursor: pointer;
   font: inherit;
   line-height: 1;
-  vertical-align: -0.19em;
+  vertical-align: -0.32em;
   -webkit-app-region: no-drag;
 }
 
@@ -443,14 +442,18 @@ section:not(.empty-state) h2::after {
 
 .task-note-dialog-heading {
   min-width: 0;
+  max-height: min(160px, 20vh);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(74, 91, 113, 0.38) transparent;
 }
 
 .task-note-dialog-title {
   display: block;
   margin: 0;
-  color: #193e57;
+  color: var(--item-color);
   font-size: 15px;
-  font-weight: 750;
+  font-weight: 600;
   letter-spacing: -0.01em;
   line-height: 1.35;
 }
@@ -461,7 +464,7 @@ section:not(.empty-state) h2::after {
 
 .task-note-dialog-description {
   margin: 3px 0 0;
-  color: #5c788b;
+  color: var(--chrome-muted);
   font-size: 12px;
   line-height: 1.4;
 }
@@ -474,7 +477,7 @@ section:not(.empty-state) h2::after {
   padding: 0;
   border: 0;
   border-radius: 8px;
-  color: #176da8;
+  color: var(--chrome-muted);
   background: transparent;
   cursor: pointer;
   font: inherit;
@@ -517,7 +520,7 @@ section:not(.empty-state) h2::after {
 
 .task-note-dialog-paragraph {
   margin: 0;
-  color: #28485d;
+  color: var(--item-color);
   font-size: 14px;
   line-height: 1.62;
   white-space: pre-wrap;
@@ -530,15 +533,15 @@ section:not(.empty-state) h2::after {
 .reminder-schedule-anchor {
   display: inline-block;
   margin-left: 5px;
-  padding: 2px 6px;
-  border: 1px solid #c8d9eb;
+  padding: 1px 4px;
+  border: 1px solid var(--chrome-line);
   border-radius: 4px;
-  background: #eef5fc;
-  color: #005a9e;
+  background: color-mix(in srgb, var(--chrome-surface) 40%, transparent);
+  color: var(--chrome-muted);
   font-size: 0.8em;
   font-variant-numeric: tabular-nums;
-  font-weight: 700;
-  letter-spacing: 0.01em;
+  font-weight: 400;
+  letter-spacing: 0;
   line-height: 1.3;
   vertical-align: 0.06em;
   white-space: nowrap;
@@ -551,8 +554,8 @@ section:not(.empty-state) h2::after {
 
 .reminder-item.main-task {
   position: relative;
-  padding-left: calc(var(--checkbox-size) + var(--checkbox-text-spacing) + 1px);
-  color: #34465b;
+  padding-left: calc(var(--checkbox-size) + var(--checkbox-text-spacing));
+  color: var(--chrome-muted);
   font-size: var(--item-font-size);
   font-weight: 400;
   letter-spacing: normal;
@@ -562,11 +565,10 @@ section:not(.empty-state) h2::after {
   position: absolute;
   top: 0.52em;
   left: 6px;
-  width: 8px;
-  height: 8px;
+  width: 5px;
+  height: 5px;
   border-radius: 50%;
-  background: #0067c0;
-  box-shadow: 0 0 0 4px #dceeff;
+  background: var(--chrome-muted);
   content: "";
 }
 
@@ -576,20 +578,20 @@ section:not(.empty-state) h2::after {
   left: 18px;
   width: 7px;
   height: 1px;
-  background: rgba(0, 103, 192, 0.56);
+  background: var(--chrome-line);
   content: "";
 }
 
 .reminder-item.sub-task {
   margin-left: calc(var(--checkbox-size) + var(--checkbox-text-spacing));
-  padding-left: 11px;
-  border-left: 1px solid rgba(0, 103, 192, 0.24);
-  color: #4b5e74;
-  font-size: calc(var(--item-font-size) - 0.5px);
+  padding-left: 8px;
+  border-left: 1px solid var(--chrome-line);
+  color: var(--item-color);
+  font-size: var(--item-font-size);
 }
 
 .empty-state {
-  -webkit-app-region: drag;
+  -webkit-app-region: no-drag;
 }
 
 .empty-state h2 {
@@ -598,6 +600,75 @@ section:not(.empty-state) h2::after {
 
 .empty-state p {
   margin: 0;
-  color: #52657a;
+  color: var(--chrome-muted);
   line-height: 1.45;
+}
+
+.request-status {
+  flex: 0 0 auto;
+  margin-top: 6px;
+  color: var(--chrome-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.request-status[hidden] {
+  display: none;
+}
+
+.menu-empty {
+  display: block;
+  padding: 8px 10px;
+  color: var(--chrome-muted);
+  font-size: 13px;
+}
+
+.preview-mode {
+  display: flex;
+  flex-direction: column;
+}
+
+.preview-mode .card {
+  min-height: 0;
+  flex: 1;
+  height: auto;
+}
+
+.preview-toolbar {
+  flex: 0 0 40px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  background: #f8fafc;
+  color: #1e2938;
+  font-size: 12px;
+}
+
+.preview-toolbar select {
+  max-width: 140px;
+}
+
+#preview-command {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}
+
+@media (forced-colors: active) {
+  .reminder-item input {
+    appearance: auto;
+  }
+
+  .card-menu button[aria-current="true"] {
+    outline: 1px solid Highlight;
+  }
 }

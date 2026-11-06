@@ -24,7 +24,7 @@ Desktop Reminder 将用户维护的 Markdown Task Documents 呈现为轻量级 W
 
 ## Capabilities and Constraints
 
-- Electron 桌面应用，面向 Windows 用户。
+- 当前参考实现为 Electron 桌面应用，面向 Windows 用户。
 - 支持受限的 Markdown 标题、checkbox Task、单层 Main Task/Sub-task 与日期、循环 metadata。
 - 任务操作以文档文件名、行号和预期 checkbox 状态定位；不以任务文本定位。
 - 本地文件由用户控制；不增加云同步、协作、自动排程或未经允许的数据迁移。
@@ -33,6 +33,18 @@ Desktop Reminder 将用户维护的 Markdown Task Documents 呈现为轻量级 W
 ## Brand Commitments
 
 产品名称为 Desktop Reminder。界面是轻量的桌面卡片，并保留 Windows 原生 Tray 和右键菜单交互。
+
+### Design Reference
+
+Raycast 是用户已确认的前端设计首要参考。目标是视觉舒适、精致且操作快捷的桌面浮框，重点参考排版、留白、视觉层次、列表状态和操作层级。
+
+目标界面是在右下角、有限空间内持续查看的任务卡片，保留现有产品功能与数据契约。主题、具体布局、新快捷键及窗口行为尚未获批；选择参考产品不等于批准这些细节。
+
+### Functional Reference
+
+TickTick 是用户已确认的功能设计参考，重点关注任务组织、状态流转、日期与循环及补充信息等任务工作流。该参考用于评估适合本产品的功能方案，不替代 Raycast 的外观与桌面浮框参考角色。
+
+本产品仍以用户拥有的本地 Markdown 为唯一事实来源。选择 TickTick 作为参考不等于批准新增功能、云同步、协作或改变现有数据契约。
 
 ## Evidence on Hand
 

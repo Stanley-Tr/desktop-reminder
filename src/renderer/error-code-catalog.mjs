@@ -1,4 +1,4 @@
-window.operationErrorMessages = Object.freeze({
+export const operationErrorMessages = Object.freeze({
   RECURRENCE_TASK_NOT_INDEPENDENT: '循环 Task 只支持独立 Task。移除 repeat 标签后重试。',
   RECURRENCE_START_MARKER_INVALID: '循环 Task 必须且只能包含一个有效的 [start::YYYY-MM-DD]。',
   RECURRENCE_REPEAT_MARKER_INVALID: '循环 Task 必须且只能包含一个支持的 [repeat::workday|workday:N|week|month]，其中 N 是正整数。',
@@ -8,5 +8,7 @@ window.operationErrorMessages = Object.freeze({
   REMINDER_LOAD_FAILED: '无法读取 tasks 文件夹。',
   TASK_DOCUMENT_LOAD_FAILED: '部分 Task Document 无法读取。',
   REMINDER_EDITOR_OPEN_FAILED: '无法打开配置的 reminders editor。',
-  SETTINGS_RELOAD_FAILED: '无法读取 settings.json，已使用默认设置。'
+  SETTINGS_RELOAD_FAILED: '无法读取 settings.json，已使用默认设置。',
+  FRONTEND_REQUEST_FAILED: '无法更新提醒。请使用 Reload reminders 重试。',
+  TASK_DOCUMENT_LIST_FAILED: '无法列出 Task Documents。请检查 Terminal 日志后重试。'
 });

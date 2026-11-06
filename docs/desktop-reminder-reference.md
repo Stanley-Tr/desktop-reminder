@@ -105,11 +105,21 @@ By date 中，独立 completed Task 必须有恰好一个真实 lowercase comple
 
 双击 Tray 图标会恢复最小化的卡片、显示隐藏的卡片，或聚焦已显示的卡片；始终使用已有窗口，不改变当前视图。单击 Tray 无动作，右键菜单保持不变；全局显示快捷键仍可独立恢复卡片。
 
-卡片顶部紧贴边框的浅蓝色拖拽条，是唯一窗口拖拽区域；Task 滚动区、标题、空白区、控件和菜单均不触发窗口拖拽。拖拽条高 18px，鼠标移入显示移动光标。
+卡片顶部紧贴边框的低对比拖拽条，是唯一窗口拖拽区域；Task 滚动区、标题、空白区、控件和菜单均不触发窗口拖拽。拖拽条高 18px，鼠标移入显示移动光标。
+
+已有卡片菜单打开后将焦点移入当前项或第一项；方向键、Home/End 在菜单中移动，
+Escape 关闭并恢复触发按钮焦点。Tab 离开菜单，不增加列表导航或全局快捷键。
+任务行只在已有 checkbox/备注按钮的键盘焦点下显示轻量背景，不增加持久 selection。
+外观继续使用用户设置的颜色、透明度、字体、间距与 checkbox 配色，不切换主题。
 
 `emptyState` 可配置的 string 字段为 `activeTitle`、`activeMessage`、`completedTitle`、`completedMessage`、`upcomingTitle`、`upcomingMessage`、`inboxTitle`、`inboxMessage`。
 
 `Reload reminders` 会重新读取 Task Documents 与工作日表，并清除 transient operation error；`Reload settings` 只应用 settings。可恢复错误记录在 `console.error()` 并显示稳定 code。Renderer 不拥有文件、任意 IPC、任意路径或 shell 能力。
+
+读取或 Reload 期间显示低干扰状态，不把未完成读取呈现为空视图。错误提示在内容上方占据
+自己的空间，不覆盖第一组 Task。当前仍具呈现权的请求 rejection 明确显示更新失败，
+暂时禁止操作未确认内容，直到下一次实际内容呈现；不将保留的旧内容报告为成功刷新。
+过时请求失败只保留诊断，不覆盖新视图、当前错误或可操作状态。
 
 ## 非目标
 

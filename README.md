@@ -34,6 +34,16 @@ npm start
 
 Use this mode when diagnosing problems because `console.log()` and `console.error()` are visible in the Terminal.
 
+## Frontend Preview
+
+```powershell
+npm run preview
+```
+
+The development-only launcher `scripts\frontend-preview.cjs` runs the real frontend with a fake backend.
+It does not start the production backend or read or write user data.
+See the [validation guide](docs/validation-guide.md) for preview scenarios and frontend checks.
+
 ## Daily Run
 
 Double-click:

@@ -39,6 +39,7 @@
 | Reload 范围 | 在外部编辑器中保存 reminders、workdays、settings，分别调用两个 Reload。 | 保存本身不刷新；`Reload reminders` 同时刷新 reminders/workdays；`Reload settings` 只应用设置。成功 reminder Reload 清除错误 banner 与高亮。 |
 | 写入/加载失败 | 模拟拒绝写入、丢失 reminders、无效 settings 或 state。 | 不显示虚假成功；写入失败后卡片重读实际磁盘；可恢复命令错误有稳定 code 与日志；设置/state 回退不使应用崩溃。 |
 | 操作结果与错误清除 | 操作失败后完成另一 Task，再成功 Reload；分别安排错误事件和 invoke 结果先到。 | 成功 checkbox 操作不清除既有 Banner/Target，成功 reminder Reload 才清除；显示实际恢复视图，过时结果不覆盖当前视图/分组。 |
+| 过时请求拒绝 | 挂起旧 load（包含初次启动）、toggle 或 Reload，切换视图并先完成新读取，再拒绝旧请求。 | 旧 rejection 保留诊断，不显示覆盖新视图的失败说明、不将新内容设为不可操作，也不替换现有 Banner/Target；当前请求拒绝仍明确提示失败。 |
 | 原生 Completed Reload | 在 Completed By type 下从原生菜单 Reload。 | 原生 MenuItem 不被当作 Completed 分组；Card 保持 By type 并刷新数据。自动化 callback 验证不代替 Windows Shell 鼠标点击验证。 |
 | 关闭错误 | 在有 Target 的 Banner 上点击 Dismiss，再等待下一次实际 render。 | Banner 和文案立即消失；已呈现的高亮暂时保留。关闭操作本身不 load/render；下一次被接受的 render 不再投影原 Target。 |
 | Task Note 与异步呈现 | 打开阅读框，从原生入口切换 view，依次完成旧、新 load。 | 等待或拒绝旧结果不关闭阅读框；实际 render 先关闭且不恢复将被重建的 trigger 焦点。用户主动关闭仍按既有规则恢复连接的 trigger 焦点。 |
@@ -131,7 +132,41 @@ npm start
 Start Desktop Reminder.vbs
 ```
 
-## 6. 保存完成证据
+## 6. 独立 Frontend 开发与验证
+
+不启动生产 Backend、不读写用户数据：
+
+```powershell
+npm run preview
+npm run preview -- --scenario=long-content
+```
+
+预览使用现有 Electron，只负责显示同一个 Frontend；没有生产 preload、IPC handlers、
+Tray 或全局快捷键，也没有 HTTP server。卡片外的 Preview 选择器可切换：
+`normal`、`empty`、`long-content`、`loading`、`partial-error`、`toggle-error`、
+`load-rejection`、`reload-error`、`editor-error`、`settings-error`。
+编辑、右键与退出命令只在工具栏记录，不操作文件或生产应用。
+关闭预览窗口即可退出；生产没有 bridge 时不会自行切换到 fake 数据。
+
+在 contract seam 上验证两个 adapters 与 Frontend 状态：
+
+```powershell
+node --test tests\frontend-adapter.test.mjs tests\fake-backend.test.mjs tests\task-view-state.test.mjs
+```
+
+单独验证真实 Frontend 配合 fake，而不启动生产 Backend：
+
+```powershell
+npx playwright test tests\e2e\frontend-preview.spec.js
+```
+
+生产 `desktop-reminder.spec.js` 另验证真实 preload 与 fake 的同一 interface、
+外观配置提取、实际颜色/透明度和既有功能；ordering suite 保留事件/回复双次序测试。
+重点检查最小尺寸的长标题、备注滚动、Completed 控件、菜单焦点、错误不遮挡内容，
+以及 rejected read 的明确失败状态与恢复。fake 是 scripted examples，不是业务规则权威；
+Markdown、循环、引用和实际文件写入仍使用现有 Backend 测试验证。
+
+## 7. 保存完成证据
 
 完成一次功能或替代实现验证时，至少保留：
 

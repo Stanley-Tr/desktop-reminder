@@ -8,12 +8,13 @@
   </head>
   <body>
     <main class="card" id="card">
+      <div class="drag-handle" aria-hidden="true"></div>
       <div class="operation-error" id="operation-error" role="alert" hidden>
         <span id="operation-error-message"></span>
         <button id="dismiss-operation-error" type="button" aria-label="Dismiss error">×</button>
       </div>
-      <div class="drag-handle" aria-hidden="true"></div>
       <div class="content" id="content" aria-live="polite"></div>
+      <div class="request-status" id="request-status" role="status" hidden></div>
       <div class="view-controls">
         <div class="card-menu-container">
           <button class="card-control" id="edit-reminders" type="button" aria-haspopup="menu" aria-expanded="false">Edit</button>
@@ -38,7 +39,6 @@
         </div>
       </div>
     </main>
-    <script src="error-code-catalog.js"></script>
-    <script type="module" src="renderer.js"></script>
+    <script type="module" src="bootstrap.mjs"></script>
   </body>
 </html>

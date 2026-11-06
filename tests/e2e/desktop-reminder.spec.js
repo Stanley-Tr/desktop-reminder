@@ -48,6 +48,60 @@ test('offers exactly the four views in the required order', async () => {
   ]);
 });
 
+test('real preload and fake satisfy the same frontend contract and separate presentation settings', async () => {
+  const result = await window.evaluate(async () => {
+    const { createElectronBackend } = await import('./electron-backend.mjs');
+    const { createFakeBackend } = await import('./fake-backend.mjs');
+    let preferences;
+    const production = createElectronBackend(window.desktopReminder, (value) => { preferences = value; });
+    const { backend: fake } = createFakeBackend();
+    const shape = (backend) => Object.fromEntries(Object.entries(backend)
+      .map(([name, methods]) => [name, Object.keys(methods).sort()]));
+    const returnedSettings = await production.settings.reload();
+    const views = [];
+    for (const view of ['active', 'completed', 'upcoming', 'inbox']) {
+      const [actual, example] = await Promise.all([
+        production.reminders.load(view), fake.reminders.load(view)
+      ]);
+      views.push({
+        actual: Object.keys(actual).sort(),
+        example: Object.keys(example).sort()
+      });
+    }
+    return {
+      production: shape(production), fake: shape(fake), views,
+      returnsVoid: returnedSettings === undefined,
+      preferenceKeys: Object.keys(preferences).sort()
+    };
+  });
+  assert.deepEqual(result.production, result.fake);
+  for (const view of result.views) {
+    assert.deepEqual(view.actual, ['groups', 'ungroupedItems']);
+    assert.deepEqual(view.actual, view.example);
+  }
+  assert.equal(result.returnsVoid, true);
+  assert.deepEqual(result.preferenceKeys, ['checkbox', 'emptyState', 'layout', 'text', 'window']);
+});
+
+test('configured colors, opacity and group typography are applied by the frontend', async () => {
+  await fs.writeFile(path.join(dataDirectory, 'settings.json'), JSON.stringify({
+    window: { backgroundOpacity: 0.65 },
+    text: { itemColor: '#263445', groupColor: '#344455', groupFontSize: 16, groupFontWeight: 500 },
+    checkbox: { accentColor: '#395F43', hoverColor: '#243F2B' },
+    shortcut: { show: 'F24' }
+  }));
+  await window.locator('#more-actions').click();
+  await window.getByRole('menuitem', { name: 'Reload settings' }).click();
+  await expect(window.locator('.reminder-item').first()).toHaveCSS('color', 'rgb(38, 52, 69)');
+  await expect(window.getByRole('heading', { name: 'Work', exact: true })).toHaveCSS('color', 'rgb(52, 68, 85)');
+  await expect(window.getByRole('heading', { name: 'Work', exact: true })).toHaveCSS('font-size', '16px');
+  await expect(window.getByRole('heading', { name: 'Work', exact: true })).toHaveCSS('font-weight', '500');
+  expect(await window.locator('.card').evaluate((element) => getComputedStyle(element).backgroundColor))
+    .toMatch(/0\.65/);
+  await window.getByLabel('Toggle Active item').hover();
+  await expect(window.getByLabel('Toggle Active item')).toHaveCSS('border-color', 'rgb(36, 63, 43)');
+});
+
 test('limits window dragging to its top-edge handle', async () => {
   await expect(window.locator('.card')).toHaveCSS('-webkit-app-region', 'no-drag');
   await expect(window.locator('#content')).toHaveCSS('-webkit-app-region', 'no-drag');

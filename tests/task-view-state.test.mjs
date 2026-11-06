@@ -319,6 +319,108 @@ test('an outdated toggle recovery rejection propagates without applying the outd
   await rejected;
 
   assert.deepEqual(harness.renders.map((render) => render.view.ungroupedItems[0].text), ['Current read']);
+  assert.deepEqual(harness.failures.map((error) => error.message), ['Recovery rejected']);
+});
+
+test('request presentation tracks overlapping reads and Reload without changing result authority', async () => {
+  const harness = createHarness();
+  const older = harness.state.load();
+  const oldRequest = await harness.nextRequest('load', ['active', 'date']);
+  const newer = harness.state.load();
+  const newRequest = await harness.nextRequest('load', ['active', 'date']);
+  const reloading = harness.state.reload();
+  const reloadRequest = await harness.nextRequest('reload', ['date']);
+  assert.deepEqual(harness.requestStates.at(-1), { loading: true, reloading: true });
+  newRequest.resolve(taskView('Latest'));
+  await newer;
+  assert.deepEqual(harness.requestStates.at(-1), { loading: true, reloading: true });
+  oldRequest.resolve(taskView('Outdated'));
+  await older;
+  assert.deepEqual(harness.requestStates.at(-1), { loading: false, reloading: true });
+  reloadRequest.resolve(taskView('Ignored'));
+  await reloading;
+  assert.deepEqual(harness.requestStates.at(-1), { loading: false, reloading: false });
+  assert.deepEqual(harness.renders.map((render) => render.view.ungroupedItems[0].text), ['Latest']);
+});
+
+test('rejected requests settle presentation state while preserving rejection and existing errors', async () => {
+  const harness = createHarness();
+  const loading = harness.state.load();
+  const rejected = assert.rejects(loading, /Read unavailable/);
+  const request = await harness.nextRequest('load', ['active', 'date']);
+  request.reject(new Error('Read unavailable'));
+  await rejected;
+  assert.deepEqual(harness.requestStates.at(-1), { loading: false, reloading: false });
+  assert.deepEqual(harness.renders, []);
+});
+
+for (const kind of ['load', 'toggle', 'reload']) {
+  test(`current ${kind} rejection notifies presentation and preserves the original rejection`, async () => {
+    const harness = createHarness();
+    const failure = new Error('Current request failed');
+    const operation = kind === 'toggle' ? harness.state.toggle(reference) : harness.state[kind]();
+    const rejected = assert.rejects(operation, (error) => error === failure);
+    const request = await harness.nextRequest(kind,
+      kind === 'toggle' ? ['active', reference, 'date'] : kind === 'load' ? ['active', 'date'] : ['date']);
+    request.reject(failure);
+    await rejected;
+
+    assert.deepEqual(harness.failures, [failure]);
+    assert.deepEqual(harness.renders, []);
+    assert.deepEqual(harness.requestStates.at(-1), { loading: false, reloading: false });
+  });
+
+  test(`obsolete ${kind} rejection cannot present a failure over a newer accepted view`, async () => {
+    const harness = createHarness();
+    const failure = new Error('Obsolete request failed');
+    const operation = kind === 'toggle' ? harness.state.toggle(reference) : harness.state[kind]();
+    const rejected = assert.rejects(operation, (error) => error === failure);
+    const request = await harness.nextRequest(kind,
+      kind === 'toggle' ? ['active', reference, 'date'] : kind === 'load' ? ['active', 'date'] : ['date']);
+    const changing = harness.state.changeView('inbox');
+    const currentRequest = await harness.nextRequest('load', ['inbox', 'date']);
+    const currentView = taskView('Confirmed Inbox');
+    currentRequest.resolve(currentView);
+    await changing;
+    request.reject(failure);
+    await rejected;
+
+    assert.deepEqual(harness.failures, []);
+    assert.deepEqual(harness.renders.map((render) => render.view), [currentView]);
+    assert.deepEqual(harness.requestStates.at(-1), { loading: false, reloading: false });
+  });
+}
+
+test('obsolete rejection while the current load waits does not end loading or present an error', async () => {
+  const harness = createHarness();
+  const older = harness.state.load();
+  const rejected = assert.rejects(older, /Obsolete read/);
+  const oldRequest = await harness.nextRequest('load', ['active', 'date']);
+  const newer = harness.state.changeView('inbox');
+  const newRequest = await harness.nextRequest('load', ['inbox', 'date']);
+  oldRequest.reject(new Error('Obsolete read'));
+  await rejected;
+
+  assert.deepEqual(harness.failures, []);
+  assert.deepEqual(harness.renders, []);
+  assert.deepEqual(harness.requestStates.at(-1), { loading: true, reloading: false });
+  newRequest.resolve(taskView('Current'));
+  await newer;
+  assert.deepEqual(harness.requestStates.at(-1), { loading: false, reloading: false });
+});
+
+test('obsolete rejection preserves the current operation error and its accepted Target', async () => {
+  const harness = createHarness();
+  const older = harness.state.load();
+  const rejected = assert.rejects(older, /Obsolete read/);
+  const oldRequest = await harness.nextRequest('load', ['active', 'date']);
+  await showError(harness);
+  oldRequest.reject(new Error('Obsolete read'));
+  await rejected;
+
+  assert.deepEqual(harness.failures, []);
+  assert.deepEqual(harness.errors, [{ code: error.code, documentNames: [] }]);
+  assert.deepEqual(harness.renders.at(-1).context.errorReference, reference);
 });
 
 async function showError(harness) {
@@ -333,7 +435,7 @@ function taskView(text) {
 }
 
 function createHarness() {
-  const harness = { requests: [], selections: [], errors: [], renders: [] };
+  const harness = { requests: [], selections: [], errors: [], renders: [], requestStates: [], failures: [] };
   const pending = [];
   const waiting = [];
   function invoke(kind, args) {
@@ -363,7 +465,9 @@ function createHarness() {
     },
     onSelectionChanged: (selection) => harness.selections.push(selection),
     onOperationErrorChanged: (error) => harness.errors.push(error),
-    onRender: (view, context) => harness.renders.push({ view, context })
+    onRender: (view, context) => harness.renders.push({ view, context }),
+    onRequestStateChanged: (state) => harness.requestStates.push(state),
+    onRequestFailed: (error) => harness.failures.push(error)
   });
   return harness;
 }

@@ -2,12 +2,26 @@ export function createTaskViewState({
   reminders,
   onSelectionChanged,
   onOperationErrorChanged,
-  onRender
+  onRender,
+  onRequestStateChanged = () => {},
+  onRequestFailed = () => {}
 }) {
   let currentView = 'active';
   let completedGrouping = 'date';
   let requestVersion = 0;
   let operationErrorReference = null;
+  let pendingReads = 0;
+  let pendingReloads = 0;
+
+  function requestState() {
+    onRequestStateChanged({ loading: pendingReads > 0, reloading: pendingReloads > 0 });
+  }
+
+  function notifyRequestFailure(version, error) {
+    if (version === requestVersion) {
+      onRequestFailed(error);
+    }
+  }
 
   function selection() {
     return { view: currentView, completedGrouping };
@@ -22,24 +36,55 @@ export function createTaskViewState({
 
   async function load() {
     const version = ++requestVersion;
-    const reminderView = await reminders.load(currentView, completedGrouping);
-    if (version === requestVersion) {
-      render(reminderView);
+    pendingReads += 1;
+    requestState();
+    try {
+      const reminderView = await reminders.load(currentView, completedGrouping);
+      if (version === requestVersion) {
+        render(reminderView);
+      }
+    } catch (error) {
+      notifyRequestFailure(version, error);
+      throw error;
+    } finally {
+      pendingReads -= 1;
+      requestState();
     }
   }
 
   async function toggle(reference) {
     const version = ++requestVersion;
-    const reminderView = await reminders.toggle(currentView, reference, completedGrouping);
-    if (version === requestVersion) {
-      render(reminderView);
-    } else {
-      await load();
+    pendingReads += 1;
+    requestState();
+    try {
+      const reminderView = await reminders.toggle(currentView, reference, completedGrouping);
+      if (version === requestVersion) {
+        render(reminderView);
+      } else {
+        await load();
+      }
+    } catch (error) {
+      notifyRequestFailure(version, error);
+      throw error;
+    } finally {
+      pendingReads -= 1;
+      requestState();
     }
   }
 
   async function reload() {
-    await reminders.reload(completedGrouping);
+    const version = requestVersion;
+    pendingReloads += 1;
+    requestState();
+    try {
+      await reminders.reload(completedGrouping);
+    } catch (error) {
+      notifyRequestFailure(version, error);
+      throw error;
+    } finally {
+      pendingReloads -= 1;
+      requestState();
+    }
   }
 
   function changeView(view) {

@@ -105,7 +105,7 @@ HTML/CSS/JavaScript。该选型只是参考实例；版本以 `package-lock.json
 ```text
 src\
 ├─ main.js                         composition root、生命周期、IPC
-├─ preload.js                      最小 Renderer API
+├─ preload.js                      Electron IPC production bridge
 ├─ domain\
 │  ├─ markdown-reminders.js        文档、视图、Task 树与循环纯逻辑
 │  ├─ settings.js                  设置默认值与验证纯逻辑
@@ -122,7 +122,7 @@ src\
 │  ├─ external-editor.js
 │  ├─ window-manager.js
 │  └─ tray-manager.js
-└─ renderer\                       index.html、renderer.js、task-view-state.mjs、styles.css
+└─ renderer\                       contract、adapters、bootstrap、renderer.mjs、state、styles
 
 data\                              用户内容、设置、工作日表和可丢弃状态
 tests\                             node:test 与 Playwright Electron 测试
@@ -220,6 +220,12 @@ load/toggle 在发起时捕获当前选择并推进同一内部版本。旧 load
 这不保证其他并发请求已结束。invoke rejection 传播，不伪造视图、清错误或重试。
 Reload 仅等 host invoke，不推进版本、不使用返回视图，changed/error 事件独立决定恢复。
 
+`onRequestFailed(error)` 是可选的同步 Frontend 呈现回调，仅在失败请求仍持有当前版本时触发。
+load/toggle 捕获各自版本，Reload 捕获但不推进版本；旧请求 rejection 仍以原始错误向调用方传播，
+由调用方记录诊断，不得覆盖新视图的失败说明、Banner/Target 或可操作状态。
+过时 toggle 的恢复 load 若失败，由该 load 独立判定呈现权，避免重复通知。
+请求计数始终在 finally 结束，不以错误通知代替繁忙状态收尾。
+
 错误事件先更新 Banner/Target，再 load；成功 reminders changed 先清 Banner/Target，
 再 load。成功 toggle 不清错误。settings/外部编辑器错误使用同一 Banner，
 module 保留原有 Renderer code fallback、文档名过滤和引用形状规则，不代替 main 的
@@ -232,11 +238,56 @@ module 保留原有 Renderer code fallback、文档名过滤和引用形状规�
 仍属于 DOM adapter。请求发起或拒旧不关闭 Task Note；实际 render 前关闭阅读框，
 不恢复即将重建的 trigger 焦点。用户主动关闭仍在 trigger 连接时恢复焦点。
 
-四类 preload 事件继续由 Renderer 注册一次。settings changed、初始化和 Reload settings
+四类语义事件继续由 Renderer 注册一次。settings changed、初始化和 Reload settings
 的 invoke 路径均保留原有 applySettings 后 load，不去重事件/invoke。
-`index.html` 在 catalog 之后以原生 ESM 加载 `renderer.js`，它 import 同一 state module；
+`index.html` 以原生 ESM 加载 `bootstrap.mjs`，入口注入 adapter 和外观配置；
+`renderer.mjs` import 同一 state module 与 Frontend 中文 catalog；
 Node interface 测试直接 import 该 module，不增加构建工具、依赖或生产测试入口。
 这使选择捕获、请求拒旧和错误恢复的知识集中到同一个 seam，而不搬走全部 DOM 状态。
+
+### Frontend / Backend seam 与独立开发
+
+`backend-contract.d.ts` 定义 `DesktopReminderBackend`：现有 `reminders`、`settings`、
+`app` 与四类事件组成一个有限的语义 interface。保留四视图、Completed 分组、
+`taskDocumentName + lineNumber + expectedCompleted` 引用、只读 Note 和已生成的有序投影。
+不增加稳定 ID、样式、文件路径、编辑器命令、通用 invoke 或业务规则。
+事件发布与请求回复的传输到达次序可能不同；Frontend 仍处理两种次序和旧结果。
+
+`renderer.mjs` 导出 `mountDesktopReminder({ backend, preferences, root })`，不读取
+`window.desktopReminder`，import 时不访问 DOM，不创建 Backend。它返回 `ready` Promise
+与 `dispose()`；后者取消订阅和全局 DOM listeners，未完成请求不能再呈现已卸载界面。
+UI 文案、颜色/间距、菜单/备注焦点、请求状态和错误布局全部留在 Frontend。
+
+production adapter 分两段：
+
+- `preload.js` 保留现有受控 IPC channels 和事件过滤，不向 Renderer 暴露 transport。
+- `electron-backend.mjs` 接受该 bridge；复用任务/应用方法，仅转换已有设置读/事件语义。
+  旧设置 payload 经 `frontend-preferences.mjs` 提取外观字段，再作为独立 `preferences`
+  输入注入 Frontend。任务 contract 的 `settings.reload()` 返回 void，settings 事件不带
+  外观 payload。编辑器路径、显示快捷键和窗口坐标不进入 Frontend preferences。
+
+这层 adapter 隐藏旧 bridge 的设置与宿主形状，并有真实的第二 adapter，不是重包每个方法
+的透传 module。生产 Backend、preload 与 channels 无需为视觉调整改变。
+
+`fake-backend.mjs` 实现同一 interface，使用显式 scripted fixtures，不导入 Electron、
+Application、Domain、filesystem 或 IPC。`setScenario` 是开发 controller，
+位于 backend contract 外；fixtures 不成为 Markdown parser 的第二份实现。
+它覆盖四视图、分组、Main/Sub-task/Note、普通完成/恢复、预设循环推进，以及空、长、
+延迟、局部读取错误、toggle/reload/editor/settings 错误和 Promise rejection。
+
+`npm run preview` 用现有 Electron 加载同一个 `index.html` 和 Renderer，并显式选用 fake。
+独立入口 `scripts\frontend-preview.cjs` 不加载生产 main/preload，不读取用户 Task Documents，
+不注册生产 IPC/Tray/全局快捷键，不启动 HTTP server。预览工具栏位于卡片之外，仅用于
+切换场景和记录宿主命令；不进入生产 UI。无生产 bridge 时不会隐式伪造正常数据：
+只有显式 preview 参数才能使用 fake；生产 bridge 存在时拒绝 fake 模式。
+
+`createTaskViewState` 可通过可选的 `onRequestStateChanged` 呈现并发读取/Reload 的繁忙状态，
+不改变既有结果权威。初次加载不提前判空；可恢复错误继续使用实际恢复 view。
+未处理的请求 rejection 保留失败说明，并暂时使未确认内容不可操作，下一次实际 render
+恢复；该失败说明仅由仍持有呈现权的数据请求触发，旧失败只记录日志。
+bootstrap 在挂载前负责启动失败提示，挂载后由 Frontend/state 决定失败呈现；
+`ready` 仍 reject，但不会因旧启动读取失败再覆盖已加载的新视图。
+它不改写 Backend 的文件引用验证、磁盘恢复、错误优先级或清除时序。
 
 ### 当前 semantic IPC 映射
 
@@ -251,7 +302,8 @@ Node interface 测试直接 import 该 module，不增加构建工具、依赖�
 | `reminders.changeView(view)` | `reminders:change-view`，只接受四种 view。 |
 | `settings.reload()` | `settings:reload`。 |
 | `app.openContextMenu()` | `app:open-context-menu`。 |
-| `app.openReminderEditor()` | `app:open-reminder-editor`。 |
+| `app.listTaskDocuments()` | `app:list-task-documents`。 |
+| `app.openReminderEditor(taskDocumentName)` | `app:open-reminder-editor`。 |
 | `app.exit()` | `app:exit`。 |
 | `events.onRemindersChanged(callback)` 等 | 订阅 `reminders:changed`、`settings:changed`、`view:changed`、`operation:error`，并可取消订阅。 |
 
@@ -268,7 +320,7 @@ code 和已验证的可选引用。
 | 写入真实性 | `ReminderService` 每次操作先读、验证、写入，再调用 `load()`；catch 分支记录错误并以磁盘内容构建显式结果；`TaskOperations` 返回实际 view 并选择有限通知。 |
 | 安全能力 | `WindowManager` 使用 `contextIsolation: true`、`nodeIntegration: false` 和 `sandbox: true`；`ExternalEditor` 以配置 command 和已验证 Task Document 路径直接 `spawn`，不使用 shell。 |
 | 平台隔离 | `WindowManager` 管理 BrowserWindow、边界和快捷键恢复结果；`TrayManager` 创建唯一 Tray 与原生 `View` 菜单；两者都不含 Reminder Domain 规则。 |
-| 测试 | `node:test` 覆盖 Domain/Application/Infrastructure 与 `TaskOperations` interface；Electron 测试覆盖生产入口、原生 Reload callback 和真实 Preload/Renderer 的受控异步交错。 |
+| 测试 | `node:test` 覆盖 Domain/Application/Infrastructure、state 与两个 adapters 的 interface；Electron 测试覆盖独立 fake Frontend、真实 preload contract、生产入口及受控异步交错。 |
 
 维护当前实现时，改变以上契约或映射后应更新本文件；只替换技术栈而保留 Required contracts
 时，应更新“Current reference implementation”而非把参考技术提升为要求。
