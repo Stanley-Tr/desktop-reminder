@@ -19,6 +19,19 @@ test('keeps start metadata inside a valid link URL visible and classifies the Ta
   assert.equal(getRemindersForView(document, 'upcoming', '2026-11-30').ungroupedItems.length, 0);
 });
 
+test('protects links after an unmatched opening bracket in ordinary Task text', () => {
+  const text = '[unfinished [docs](https://example.com/[start::2026-12-01])';
+  const document = parseReminders(`- [ ] ${text}`);
+  const inbox = getRemindersForView(document, 'inbox', '2026-11-30');
+
+  assert.equal(inbox.ungroupedItems.length, 1);
+  assert.equal(inbox.ungroupedItems[0].text, text);
+  assert.equal(
+    toggleReminder(document, document.items[0].reference, '2026-11-30'),
+    `- [x] ${text} [completion::2026-11-30]`
+  );
+});
+
 test('groups and restores a completed Task using only completion metadata outside its link URL', () => {
   const source = '- [x] Read [docs](https://example.com/[completion::2026-11-29]) [completion::2026-11-29]';
   const document = parseReminders(source);

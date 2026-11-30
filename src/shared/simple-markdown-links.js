@@ -5,7 +5,8 @@
     }
 
     const links = [];
-    let bracketDepth = 0;
+    const matchingClosers = findMatchingClosingBrackets(text);
+    const openBrackets = [];
     for (let index = 0; index < text.length; index += 1) {
       if (text[index] === '\\') {
         index += 1;
@@ -13,25 +14,50 @@
       }
 
       if (text[index] === '[') {
-        if (bracketDepth === 0 && text[index - 1] !== '!') {
-          const match = /^\[([^\[\]\\\r\n]+)\]\((https?:\/\/[^\s()\\]+)\)/i.exec(text.slice(index));
-          if (match && match[1].trim() && isValidHttpUrl(match[2])) {
-            const start = index;
-            const urlStart = index + match[1].length + 3;
-            const urlEnd = urlStart + match[2].length;
-            const end = index + match[0].length;
-            links.push({ label: match[1], url: match[2], start, end, urlStart, urlEnd });
-            index = end - 1;
-            continue;
-          }
+        const match = text[index - 1] === '!'
+          ? null
+          : /^\[([^\[\]\\\r\n]+)\]\((https?:\/\/[^\s()\\]+)\)/i.exec(text.slice(index));
+        if (match && match[1].trim() && isValidHttpUrl(match[2])
+          && !isNestedInBalancedBrackets(openBrackets, matchingClosers, index + match[0].length)) {
+          const start = index;
+          const urlStart = index + match[1].length + 3;
+          const urlEnd = urlStart + match[2].length;
+          const end = index + match[0].length;
+          links.push({ label: match[1], url: match[2], start, end, urlStart, urlEnd });
+          index = end - 1;
+          continue;
         }
-        bracketDepth += 1;
-      } else if (text[index] === ']' && bracketDepth > 0) {
-        bracketDepth -= 1;
+        openBrackets.push(index);
+      } else if (text[index] === ']' && openBrackets.length > 0) {
+        openBrackets.pop();
       }
     }
 
     return links;
+  }
+
+  function findMatchingClosingBrackets(text) {
+    const openBrackets = [];
+    const matchingClosers = new Map();
+    for (let index = 0; index < text.length; index += 1) {
+      if (text[index] === '\\') {
+        index += 1;
+        continue;
+      }
+      if (text[index] === '[') {
+        openBrackets.push(index);
+      } else if (text[index] === ']' && openBrackets.length > 0) {
+        matchingClosers.set(openBrackets.pop(), index);
+      }
+    }
+    return matchingClosers;
+  }
+
+  function isNestedInBalancedBrackets(openBrackets, matchingClosers, linkEnd) {
+    return openBrackets.some((openBracket) => {
+      const closingBracket = matchingClosers.get(openBracket);
+      return closingBracket !== undefined && closingBracket >= linkEnd;
+    });
   }
 
   function isValidHttpUrl(value) {
