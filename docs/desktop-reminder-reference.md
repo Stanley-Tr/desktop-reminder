@@ -64,7 +64,7 @@ Main Task 的 Note 必须位于 Main Task 与直接 Sub-task 之间。有效 Not
 
 Task、Sub-task 和可见 Main Task 支持简单的 `[说明](https://example.com/path)` 与 `[说明](http://example.com/path)`。卡片只显示说明；单击说明使用配置浏览器打开目标。链接可用 Tab 聚焦并用 Enter 打开，hover 显示完整 URL。链接文字不触发 checkbox；任务文字其他部分保留原有 checkbox 操作。多个链接分别独立操作。
 
-裸 URL、空说明、其他协议、无效地址、图片语法、嵌套/转义链接及带 title 的 Markdown 链接不转换，按原文字显示。Task Note 正文始终为纯文本；Task Note 标题里的链接只显示说明，不可点击。默认浏览器程序为 `C:\Program Files\Google\Chrome\Application\chrome.exe`。若该浏览器不可用，卡片显示错误并禁用链接；修复后使用 `Reload settings` 重试。
+裸 URL、空说明、其他协议、无效地址、图片语法、嵌套/转义链接及带 title 的 Markdown 链接不转换，按原文字显示。Task Note 正文始终为纯文本；Task Note 标题里的链接只显示说明，不可点击。`settings.json` 的 `browser.command` 指定打开链接的浏览器可执行文件；缺少该字段时默认使用 `C:\Program Files\Google\Chrome\Application\chrome.exe`。显式无效值、路径不存在或目标为目录时，卡片显示错误并禁用链接，不回退到 Chrome、先前浏览器或系统默认浏览器；修正配置后使用 `Reload settings` 重试。实际启动失败时，在激活链接后显示错误。
 
 | 标记 | 规则 |
 | --- | --- |
@@ -119,6 +119,8 @@ Escape 关闭并恢复触发按钮焦点。Tab 离开菜单，不增加列表导
 外观继续使用用户设置的颜色、透明度、字体、间距与 checkbox 配色，不切换主题。
 
 `emptyState` 可配置的 string 字段为 `activeTitle`、`activeMessage`、`completedTitle`、`completedMessage`、`upcomingTitle`、`upcomingMessage`、`inboxTitle`、`inboxMessage`。
+
+`browser.command` 可设置为浏览器可执行文件路径；缺少 `browser` 或 `browser.command` 时使用默认 Chrome 路径。显式空值或错误类型不会被替换为默认值。浏览器路径不可用时，链接被禁用并显示错误；其他有效设置仍会应用。修正路径并选择 `Reload settings` 后会重新检查并恢复链接。
 
 `Reload reminders` 会重新读取 Task Documents 与工作日表，并清除 transient operation error；`Reload settings` 只应用 settings。可恢复错误记录在 `console.error()` 并显示稳定 code。Renderer 不拥有文件、任意 IPC、任意路径或 shell 能力。
 

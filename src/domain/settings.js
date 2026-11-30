@@ -1,3 +1,5 @@
+const DEFAULT_BROWSER_COMMAND = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
+
 const DEFAULT_SETTINGS = Object.freeze({
   window: Object.freeze({
     defaultWidth: 360,
@@ -41,6 +43,9 @@ const DEFAULT_SETTINGS = Object.freeze({
   }),
   editor: Object.freeze({
     command: 'C:\\Program Files\\Notepad++\\notepad++.exe'
+  }),
+  browser: Object.freeze({
+    command: DEFAULT_BROWSER_COMMAND
   }),
   shortcut: Object.freeze({
     show: 'CommandOrControl+Alt+R'
@@ -108,10 +113,20 @@ function mergeSettings(candidate) {
     editor: mergeSection(candidate.editor, DEFAULT_SETTINGS.editor, {
       command: isNonEmptyString
     }),
+    browser: mergeBrowserSettings(candidate.browser),
     shortcut: mergeSection(candidate.shortcut, DEFAULT_SETTINGS.shortcut, {
       show: isNonEmptyString
     })
   };
+}
+
+function mergeBrowserSettings(candidate) {
+  if (candidate === undefined || (isObject(candidate) && !Object.hasOwn(candidate, 'command'))) {
+    return { ...DEFAULT_SETTINGS.browser };
+  }
+
+  const command = isObject(candidate) ? candidate.command : undefined;
+  return { command: isNonEmptyString(command) ? command : '' };
 }
 
 function createDefaultSettings() {
@@ -158,6 +173,7 @@ function isColor(value) {
 }
 
 module.exports = {
+  DEFAULT_BROWSER_COMMAND,
   DEFAULT_SETTINGS,
   createDefaultSettings,
   mergeSettings,

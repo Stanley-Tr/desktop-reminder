@@ -101,6 +101,65 @@ test('real preload rejects non-HTTP external links before browser launch', async
   assert.equal(await fs.readFile(path.join(dataDirectory, 'tasks', 'reminders.md'), 'utf8'), source);
 });
 
+test('Reload settings applies the configured browser and recovers from an invalid path', async () => {
+  const taskDocument = path.join(dataDirectory, 'tasks', 'reminders.md');
+  await fs.appendFile(taskDocument, '- [ ] Browser config check [start::2000-01-01] [Test link](https://example.com)\n');
+  await reloadReminders();
+
+  await fs.writeFile(path.join(dataDirectory, 'settings.json'), JSON.stringify({
+    browser: { command: '' },
+    window: { backgroundOpacity: 0.65 },
+    shortcut: { show: 'F24' }
+  }));
+  await reloadSettings();
+
+  const link = window.getByRole('link', { name: 'Test link', exact: true });
+  await expect(link).toHaveAttribute('aria-disabled', 'true');
+  await expect(window.locator('#operation-error-message')).toContainText('EXTERNAL_LINK_OPEN_FAILED');
+  expect(await window.locator('.card').evaluate((element) => getComputedStyle(element).backgroundColor))
+    .toMatch(/0\.65/);
+
+  const testExecutable = path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'where.exe');
+  await fs.writeFile(path.join(dataDirectory, 'settings.json'), JSON.stringify({
+    browser: { command: testExecutable },
+    shortcut: { show: 'F24' }
+  }));
+  await reloadSettings();
+
+  await expect(link).toHaveAttribute('aria-disabled', 'false');
+  await expect(window.locator('#operation-error')).toBeHidden();
+  const task = window.locator('.reminder-item').filter({ has: link });
+  await expect(task.getByRole('checkbox')).not.toBeChecked();
+  await link.click();
+  await expect(task.getByRole('checkbox')).not.toBeChecked();
+});
+
+test('startup reports a missing configured browser while applying other settings', async () => {
+  await fs.appendFile(
+    path.join(dataDirectory, 'tasks', 'reminders.md'),
+    '- [ ] Startup browser check [start::2000-01-01] [Test link](https://example.com)\n'
+  );
+  await fs.writeFile(path.join(dataDirectory, 'settings.json'), JSON.stringify({
+    browser: { command: path.join(dataDirectory, 'missing-browser.exe') },
+    window: { backgroundOpacity: 0.6 },
+    shortcut: { show: 'F24' }
+  }));
+  await application.close();
+  application = await electron.launch({
+    executablePath: electronExecutable,
+    args: [projectDirectory],
+    env: { ...process.env, DESKTOP_REMINDER_DATA_DIR: dataDirectory }
+  });
+  window = await application.firstWindow({ timeout: 10_000 });
+  await window.locator('#content').waitFor();
+
+  await expect(window.getByRole('link', { name: 'Test link', exact: true }))
+    .toHaveAttribute('aria-disabled', 'true');
+  await expect(window.locator('#operation-error-message')).toContainText('EXTERNAL_LINK_OPEN_FAILED');
+  expect(await window.locator('.card').evaluate((element) => getComputedStyle(element).backgroundColor))
+    .toMatch(/0\.6/);
+});
+
 test('configured colors, opacity and group typography are applied by the frontend', async () => {
   await fs.writeFile(path.join(dataDirectory, 'settings.json'), JSON.stringify({
     window: { backgroundOpacity: 0.65 },
@@ -318,10 +377,14 @@ test('preserves link URLs when completing an Inbox Task and Sub-task', async () 
 
   await selectView('Inbox');
   await reloadReminders();
-  await expect(window.getByText(task, { exact: true })).toBeVisible();
-  await expect(window.getByText(child, { exact: true })).toBeVisible();
-  await window.getByLabel(`Toggle ${task}`).check();
-  await window.getByLabel(`Toggle ${child}`).check();
+  const taskItem = window.locator('.reminder-item').filter({ hasText: 'Read docs' });
+  const childItem = window.locator('.reminder-item').filter({ hasText: 'Inspect docs' });
+  await expect(taskItem.getByRole('link', { name: 'docs', exact: true }))
+    .toHaveAttribute('href', 'https://example.com/[start::2099-01-01]/[repeat::workday]');
+  await expect(childItem.getByRole('link', { name: 'docs', exact: true }))
+    .toHaveAttribute('href', 'https://example.com/[completion::2026-11-30]');
+  await taskItem.getByRole('checkbox').check();
+  await childItem.getByRole('checkbox').check();
 
   await expect.poll(async () => fs.readFile(path.join(dataDirectory, 'tasks', 'reminders.md'), 'utf8'))
     .toContain(`- [x] ${task} [completion::`);
@@ -469,6 +532,11 @@ async function selectView(label) {
 async function reloadReminders() {
   await window.locator('#more-actions').click();
   await window.locator('#more-menu').getByRole('menuitem', { name: 'Reload reminders' }).click();
+}
+
+async function reloadSettings() {
+  await window.locator('#more-actions').click();
+  await window.locator('#more-menu').getByRole('menuitem', { name: 'Reload settings' }).click();
 }
 
 async function writeFixtureData(directory) {

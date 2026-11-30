@@ -479,6 +479,7 @@ function pending(kind, fields) {
   return new Promise((resolve, reject) => harness.pending.push({ kind, ...fields, resolve, reject }));
 }
 ipcMain.handle('settings:reload', () => harness.holdSettings ? pending('settings', {}) : harness.settings);
+ipcMain.handle('app:check-external-link-availability', () => true);
 ipcMain.handle('reminders:load', (_event, view, completedGrouping) => harness.holdLoads
   ? pending('load', { view, completedGrouping })
   : harness.views[view]);

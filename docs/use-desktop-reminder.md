@@ -87,4 +87,14 @@ Active 只为有效独立循环 Task 显示 Schedule Anchor；Inbox 不显示日
 
 `data\settings.json` 的 `emptyState` 支持 Active、Completed、Upcoming 和 Inbox 各自的 `Title`/`Message` 字段：例如 `upcomingTitle`、`upcomingMessage`、`inboxTitle`、`inboxMessage`。
 
-保存 settings 后选择 `...` > `Reload settings`。操作失败会显示稳定错误代码和中文提示；使用 `npm start` 查看详细 `console.error()` 诊断。
+`browser.command` 可指定打开任务链接的浏览器 exe；省略时使用默认 Chrome：
+
+```json
+{
+  "browser": {
+    "command": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"
+  }
+}
+```
+
+配置路径必须指向可用的浏览器可执行文件。显式空值、错误类型、路径不存在或目录不会回退到默认 Chrome 或系统默认浏览器；卡片会显示错误并禁用链接，其他有效设置仍会应用。修正路径后选择 `...` > `Reload settings` 即可重新检查并恢复链接。若程序在检查后仍无法启动，点击链接时会显示错误。操作失败会显示稳定错误代码和中文提示；使用 `npm start` 查看详细 `console.error()` 诊断。

@@ -1,13 +1,18 @@
 const fs = require('node:fs/promises');
 const { spawn } = require('node:child_process');
 const { isValidHttpUrl } = require('../shared/simple-markdown-links');
+const { DEFAULT_BROWSER_COMMAND } = require('../domain/settings');
 
-const DEFAULT_CHROME_PATH = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
+const DEFAULT_CHROME_PATH = DEFAULT_BROWSER_COMMAND;
 
 class ExternalLinkOpener {
   constructor({ command = DEFAULT_CHROME_PATH, spawnProcess = spawn } = {}) {
     this.command = command;
     this.spawnProcess = spawnProcess;
+  }
+
+  setCommand(command) {
+    this.command = command;
   }
 
   async checkAvailability() {

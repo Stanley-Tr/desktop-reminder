@@ -67,7 +67,7 @@ if (!hasSingleInstanceLock) {
       command: settings.editor.command,
       taskDocumentsPath
     });
-    externalLinkOpener = new ExternalLinkOpener();
+    externalLinkOpener = new ExternalLinkOpener({ command: settings.browser.command });
 
     trayManager = new TrayManager({
       iconPath: path.join(__dirname, '..', 'assets', 'tray-icon.png'),
@@ -185,6 +185,7 @@ if (!hasSingleInstanceLock) {
   async function reloadSettings() {
     const settings = await settingsService.load();
     externalEditor.setCommand(settings.editor.command);
+    externalLinkOpener.setCommand(settings.browser.command);
     windowManager.applySettings(settings);
     registerShowShortcut(settings.shortcut.show);
     windowManager.window?.webContents.send('settings:changed', settings);

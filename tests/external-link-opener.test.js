@@ -1,5 +1,6 @@
 const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');
+const os = require('node:os');
 const test = require('node:test');
 const { ExternalLinkOpener, DEFAULT_CHROME_PATH } = require('../src/infrastructure/external-link-opener');
 
@@ -24,6 +25,25 @@ test('opens a validated URL using the configured browser as a separate argument'
     args: [url],
     options: { detached: true, shell: false, stdio: 'ignore', windowsHide: true }
   }]);
+});
+
+test('uses a browser command updated by settings reload', async () => {
+  const child = new EventEmitter();
+  child.unref = () => {};
+  const calls = [];
+  const opener = new ExternalLinkOpener({
+    command: 'C:\\missing\\browser.exe',
+    spawnProcess(command, args) {
+      calls.push({ command, args });
+      queueMicrotask(() => child.emit('spawn'));
+      return child;
+    }
+  });
+  opener.setCommand(process.execPath);
+
+  await opener.open('https://example.com');
+
+  assert.deepEqual(calls, [{ command: process.execPath, args: ['https://example.com'] }]);
 });
 
 test('rejects invalid URLs before starting a browser', async () => {
@@ -59,6 +79,11 @@ test('checks browser availability and reports a process launch failure', async (
 test('reports missing browser executables during availability checks', async () => {
   const opener = new ExternalLinkOpener({ command: 'C:\\missing\\browser.exe' });
   await assert.rejects(opener.checkAvailability(), { code: 'ENOENT' });
+});
+
+test('rejects a directory as the configured browser executable', async () => {
+  const opener = new ExternalLinkOpener({ command: os.tmpdir() });
+  await assert.rejects(opener.checkAvailability(), /executable file/);
 });
 
 test('uses the specified Chrome path when no command is provided', () => {

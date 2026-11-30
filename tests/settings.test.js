@@ -34,6 +34,34 @@ test('falls back to the default show shortcut when the setting is empty', () => 
   assert.equal(settings.shortcut.show, DEFAULT_SETTINGS.shortcut.show);
 });
 
+test('uses the default browser command only when the browser setting is missing', () => {
+  for (const candidate of [{}, { browser: {} }]) {
+    assert.equal(parseSettings(JSON.stringify(candidate)).browser.command, DEFAULT_SETTINGS.browser.command);
+  }
+
+  assert.equal(parseSettings(JSON.stringify({
+    browser: { command: 'D:\\Apps\\Browser\\browser.exe' }
+  })).browser.command, 'D:\\Apps\\Browser\\browser.exe');
+});
+
+test('keeps explicit invalid browser commands unusable without discarding other settings', () => {
+  for (const browser of [
+    { command: '' },
+    { command: 42 },
+    { command: null },
+    null,
+    'not an object'
+  ]) {
+    const settings = parseSettings(JSON.stringify({
+      browser,
+      window: { defaultWidth: 512 }
+    }));
+
+    assert.equal(settings.browser.command, '');
+    assert.equal(settings.window.defaultWidth, 512);
+  }
+});
+
 test('returns independent settings objects', () => {
   const settings = createDefaultSettings();
   settings.window.defaultWidth = 999;
