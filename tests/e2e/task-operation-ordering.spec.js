@@ -28,6 +28,8 @@ ${productionPreload}`);
   configuration = {
     htmlPath: path.join(projectDirectory, 'src', 'renderer', 'index.html'),
     preloadPath,
+    productionPreloadPath: path.join(projectDirectory, 'src', 'preload.js'),
+    harnessPath: path.join(__dirname, '..', 'helpers', 'ordering-harness.cjs'),
     settingsPath: path.join(projectDirectory, 'src', 'domain', 'settings.js'),
     initialView: taskView('First')
   };
@@ -464,9 +466,11 @@ function taskView(text, completed = false) {
 function createTestApplication(configuration) {
   return `
 const { app, BrowserWindow, ipcMain } = require('electron');
+const fs = require('node:fs');
 const path = require('node:path');
 const configuration = ${JSON.stringify(configuration)};
 const { DEFAULT_SETTINGS } = require(configuration.settingsPath);
+const { assertPreloadHandlers, createOrderingIpcHandlers } = require(configuration.harnessPath);
 app.setPath('userData', path.join(__dirname, 'user-data'));
 const harness = globalThis.taskOperationHarness = {
   holdLoads: configuration.holdInitialLoads,
@@ -475,22 +479,11 @@ const harness = globalThis.taskOperationHarness = {
   views: { active: configuration.initialView },
   pending: []
 };
-function pending(kind, fields) {
-  return new Promise((resolve, reject) => harness.pending.push({ kind, ...fields, resolve, reject }));
+const handlers = createOrderingIpcHandlers(harness);
+assertPreloadHandlers(fs.readFileSync(configuration.productionPreloadPath, 'utf8'), handlers);
+for (const [channel, handler] of Object.entries(handlers)) {
+  ipcMain.handle(channel, handler);
 }
-ipcMain.handle('settings:reload', () => harness.holdSettings ? pending('settings', {}) : harness.settings);
-ipcMain.handle('app:check-external-link-availability', () => true);
-ipcMain.handle('reminders:load', (_event, view, completedGrouping) => harness.holdLoads
-  ? pending('load', { view, completedGrouping })
-  : harness.views[view]);
-ipcMain.handle('reminders:toggle', (_event, view, reference, completedGrouping) => (
-  pending('toggle', { view, reference, completedGrouping })
-));
-ipcMain.handle('reminders:reload', (_event, completedGrouping) => pending('reload', { completedGrouping }));
-ipcMain.handle('reminders:change-view', (_event, view) => {
-  harness.window.webContents.send('view:changed', view);
-  return view;
-});
 app.whenReady().then(async () => {
   harness.window = new BrowserWindow({
     show: false,

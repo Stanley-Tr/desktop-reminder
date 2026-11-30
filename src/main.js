@@ -13,6 +13,10 @@ const { TrayManager } = require('./infrastructure/tray-manager');
 const { WindowManager } = require('./infrastructure/window-manager');
 
 const DEFAULT_SHOW_SHORTCUT = 'CommandOrControl+Alt+R';
+const userDataDirectory = process.env.DESKTOP_REMINDER_USER_DATA_DIR;
+if (userDataDirectory) {
+  app.setPath('userData', path.resolve(userDataDirectory));
+}
 const hasSingleInstanceLock = app.requestSingleInstanceLock();
 
 if (!hasSingleInstanceLock) {

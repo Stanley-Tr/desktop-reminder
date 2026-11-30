@@ -17,6 +17,11 @@ Uses the default canonical triage label vocabulary. See `docs/agents/triage-labe
 
 Uses a single-context domain-doc layout. See `docs/agents/domain.md`.
 
+### Implementation execution
+
+Before implementing specs or tickets, follow `docs/agents/implementation.md` for
+approved test seams, immutable review baselines, validation and ticket completion.
+
 ### Frontend design
 
 Keep standard skills unchanged. Define project-specific execution rules here.

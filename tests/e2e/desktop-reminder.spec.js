@@ -16,7 +16,11 @@ test.beforeEach(async () => {
   application = await electron.launch({
     executablePath: electronExecutable,
     args: [projectDirectory],
-    env: { ...process.env, DESKTOP_REMINDER_DATA_DIR: dataDirectory }
+    env: {
+      ...process.env,
+      DESKTOP_REMINDER_DATA_DIR: dataDirectory,
+      DESKTOP_REMINDER_USER_DATA_DIR: path.join(dataDirectory, 'user-data')
+    }
   });
   window = await application.firstWindow({ timeout: 10_000 });
   await window.locator('#content').waitFor();
@@ -39,6 +43,38 @@ test('opens Active by default and renders plain Main context without a checkbox'
   await expect(project.locator('input')).toHaveCount(0);
   await expect(window.getByText('Ready child', { exact: true })).toBeVisible();
   await expect(window.getByText('Future child', { exact: true })).toHaveCount(0);
+});
+
+test('independent temporary profiles can run concurrently with their own single-instance locks', async () => {
+  expect(await application.evaluate(({ app }) => ({
+    userData: app.getPath('userData'),
+    locked: app.hasSingleInstanceLock()
+  }))).toEqual({ userData: path.join(dataDirectory, 'user-data'), locked: true });
+
+  const secondDirectory = await fs.mkdtemp(path.join(os.tmpdir(), 'desktop-reminder-second-'));
+  let secondApplication;
+  try {
+    await writeFixtureData(secondDirectory);
+    secondApplication = await electron.launch({
+      executablePath: electronExecutable,
+      args: [projectDirectory],
+      env: {
+        ...process.env,
+        DESKTOP_REMINDER_DATA_DIR: secondDirectory,
+        DESKTOP_REMINDER_USER_DATA_DIR: path.join(secondDirectory, 'user-data')
+      }
+    });
+    const secondWindow = await secondApplication.firstWindow({ timeout: 10_000 });
+    await expect(secondWindow.getByText('Active item', { exact: true })).toBeVisible();
+    expect(await secondApplication.evaluate(({ app }) => ({
+      userData: app.getPath('userData'),
+      locked: app.hasSingleInstanceLock()
+    }))).toEqual({ userData: path.join(secondDirectory, 'user-data'), locked: true });
+    await expect(window.getByText('Active item', { exact: true })).toBeVisible();
+  } finally {
+    await secondApplication?.close();
+    await fs.rm(secondDirectory, { recursive: true, force: true });
+  }
 });
 
 test('offers exactly the four views in the required order', async () => {
@@ -148,7 +184,11 @@ test('startup reports a missing configured browser while applying other settings
   application = await electron.launch({
     executablePath: electronExecutable,
     args: [projectDirectory],
-    env: { ...process.env, DESKTOP_REMINDER_DATA_DIR: dataDirectory }
+    env: {
+      ...process.env,
+      DESKTOP_REMINDER_DATA_DIR: dataDirectory,
+      DESKTOP_REMINDER_USER_DATA_DIR: path.join(dataDirectory, 'user-data')
+    }
   });
   window = await application.firstWindow({ timeout: 10_000 });
   await window.locator('#content').waitFor();
@@ -589,6 +629,7 @@ async function writeFixtureData(directory) {
       inboxTitle: 'Inbox clear',
       inboxMessage: 'No inbox reminders'
     },
+    browser: { command: process.execPath },
     shortcut: { show: 'F24' }
   })}\n`);
   await fs.writeFile(path.join(directory, 'state.json'), '{}\n');

@@ -1,6 +1,7 @@
 node_modules/
 .agents/
-.github/
+.github/*
+!.github/workflows/
 .handoffs/
 .impeccable/
 .pi/

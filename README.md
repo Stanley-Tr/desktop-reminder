@@ -203,7 +203,20 @@ After saving, use `Reload settings`.
 npm test
 ```
 
-`npm test` first runs `node:test` for pure Domain / Application / Infrastructure logic, then runs Playwright Electron tests for stable Renderer, Preload, and IPC flows. The tests use temporary data and do not modify `data/` or download any browser. Exit any running Desktop Reminder instance before running this command.
+`npm test` checks JavaScript syntax, runs the Node tests, then runs Playwright Electron
+tests. Fixtures isolate both Task Documents and Electron profiles, so a daily Desktop
+Reminder instance can remain running.
+
+Install the local fast pre-commit gate once per clone:
+
+```powershell
+npm run hooks:install
+```
+
+The hook runs `npm run check` (JavaScript syntax and Node tests); it does not format
+files or run Electron. Windows CI runs the complete `npm test` on pushes and pull
+requests. See the [validation guide](docs/validation-guide.md#5-当前参考实现的命令)
+for focused commands and profile isolation.
 
 On Playwright failure, local screenshot and trace diagnostics are kept in ignored `test-results/`.
 

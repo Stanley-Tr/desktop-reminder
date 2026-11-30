@@ -19,16 +19,33 @@ test('keeps start metadata inside a valid link URL visible and classifies the Ta
   assert.equal(getRemindersForView(document, 'upcoming', '2026-11-30').ungroupedItems.length, 0);
 });
 
-test('protects links after an unmatched opening bracket in ordinary Task text', () => {
-  const text = '[unfinished [docs](https://example.com/[start::2026-12-01])';
-  const document = parseReminders(`- [ ] ${text}`);
-  const inbox = getRemindersForView(document, 'inbox', '2026-11-30');
+test('protects links after malformed plain-text prefixes during classification, completion and restoration', () => {
+  for (const prefix of ['[unfinished ', '] stray [unfinished ', '\\[literal ']) {
+    const text = `${prefix}[docs](https://example.com/[start::2026-12-01]/[repeat::week]/[completion::2026-11-29])`;
+    const document = parseReminders(`- [ ] ${text}`);
+    const inbox = getRemindersForView(document, 'inbox', '2026-11-30');
 
-  assert.equal(inbox.ungroupedItems.length, 1);
-  assert.equal(inbox.ungroupedItems[0].text, text);
+    assert.equal(inbox.ungroupedItems.length, 1, prefix);
+    assert.equal(inbox.ungroupedItems[0].text, text);
+    const completedSource = toggleReminder(document, document.items[0].reference, '2026-11-30');
+    assert.equal(completedSource, `- [x] ${text} [completion::2026-11-30]`);
+    const completedDocument = parseReminders(completedSource);
+    assert.equal(getRemindersForView(completedDocument, 'completed').groups[0].title, '2026-11-30');
+    assert.equal(
+      toggleReminder(completedDocument, completedDocument.items[0].reference, '2026-11-30'),
+      `- [ ] ${text}`
+    );
+  }
+});
+
+test('advances only external recurring metadata after a malformed plain-text prefix', () => {
+  const text = '[unfinished [docs](https://example.com/[start::2026-11-30]/[repeat::week])';
+  const document = parseReminders(`- [ ] ${text} [start::2026-11-30] [repeat::week]`);
+
+  assert.equal(getRemindersForView(document, 'active', '2026-11-30').ungroupedItems[0].scheduleAnchor, '2026-11-30');
   assert.equal(
-    toggleReminder(document, document.items[0].reference, '2026-11-30'),
-    `- [x] ${text} [completion::2026-11-30]`
+    toggleRecurringReminder(document, document.items[0].reference),
+    `- [ ] ${text} [start::2026-12-07] [repeat::week]`
   );
 });
 

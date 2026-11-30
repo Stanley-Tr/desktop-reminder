@@ -7,7 +7,7 @@
 ## 1. 准备可复现的验证环境
 
 1. 记录 Windows 版本、实现版本、显示器数量/缩放、当前本地日期和所用验证方法。
-2. 关闭正在运行的 Desktop Reminder；单实例验证必须从已知的一个运行实例开始。
+2. 手工验证单实例行为时，从已知的一个运行实例开始；自动化测试使用隔离 profile，无需关闭日常实例。
 3. 使用隔离的测试数据副本，不要用日常 `data\` 进行破坏性测试。准备有效的外部编辑器路径，
    并保留一个无效路径用于失败场景。
 4. 准备覆盖下列输入的 `reminders.md`：
@@ -77,16 +77,32 @@
 
 ## 5. 当前参考实现的命令
 
-以下命令只适用于本仓库的 Electron/Node.js 实现，不能作为替代实现的技术要求。先退出日常
-Desktop Reminder 实例，避免单实例锁干扰测试。
+以下命令只适用于本仓库的 Electron/Node.js 实现，不能作为替代实现的技术要求。
 
 ```powershell
 npm test
 ```
 
-该命令先执行 `node --test`，再执行项目配置的 `playwright test`。Playwright 使用项目
-Electron 和 `DESKTOP_REMINDER_DATA_DIR` 隔离 fixture，不下载 Chromium、Firefox 或 WebKit；
+该命令先检查 `src`、`scripts`、`tests` 下 JavaScript 语法并执行 Node 测试，再运行
+Playwright Electron 测试。测试使用 `DESKTOP_REMINDER_DATA_DIR` 隔离 Task Documents，
+并在每个子进程中设置 `DESKTOP_REMINDER_USER_DATA_DIR` 指向临时 Electron profile；
+profile 在申请 single-instance lock 前生效，日常实例可保持运行。未设置该变量时，
+生产 profile 和单实例行为不变。不下载 Chromium、Firefox 或 WebKit；
 失败时，忽略的 `test-results\` 保留 screenshot 与 trace。
+
+只运行快速门禁（语法和 Node 测试）：
+
+```powershell
+npm run check
+```
+
+每次 clone 后运行一次 `npm run hooks:install`，将本仓库的 `core.hooksPath` 设置为
+`.githooks`，使 pre-commit 执行快速门禁。安装前检查并保留已有自定义 hooks 配置；
+本命令只修改仓库本地 Git 配置。`node --test tests\pre-commit.test.js` 会在临时 Git
+仓库执行真实 commit，验证失败检查能阻止提交、成功检查能放行，兼容不支持
+`git hook run` 的 Git 版本，不在工作分支创建验证提交。
+Windows CI 在 push 和 pull request 上执行完整 `npm test`；本地通过不代表远端 CI
+已经运行，也不代替分支保护规则。
 
 `tests\task-view-state.test.mjs` 直接 import 生产 state module，使用受控 Promise 和呈现
 adapter 验证当前选择、load/toggle 不同失效策略、Reload 事件权威、错误/Target、
@@ -96,6 +112,9 @@ dismiss 的无 render 语义、快照隔离及 rejection 传播，不读取内�
 测试入口、真实 preload/Renderer 和测试 Application adapter 控制未完成结果与事件；
 测试 preload 使用未改动的生产源码，并附加测试专用的下一任务回复观察器，
 确保过时或被忽略的 invoke 结果已在 Renderer 消费后再断言。
+窗口创建前，harness 用真实 preload 检查显式 IPC handlers 的完整性；
+`tests\preload-handlers.test.js` 使漏注册直接报告 channel 名称。该检查仅覆盖
+transport 完整性，不代替行为测试；未实现的 host action 明确失败，不返回虚假成功。
 该 suite 另覆盖 dismiss 延迟高亮、共享非 Task/未知错误、settings 两条路径、
 Completed 分组保留，以及 Task Note 在等待/拒旧/实际 render 中的生命周期。
 它不修改生产 Renderer/preload、不提供生产测试 channel，也不下载额外浏览器。

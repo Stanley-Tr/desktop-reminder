@@ -8,7 +8,10 @@
     "preview": "electron scripts\\frontend-preview.cjs",
     "prototype": "cmd /c start \"\" \"src\\renderer\\task-documents.prototype.html\"",
     "prototype:task-note": "cmd /c start \"\" \"src\\renderer\\task-note-presentation.prototype.html\"",
-    "test": "node --test && playwright test"
+    "hooks:install": "git config --local core.hooksPath .githooks",
+    "check": "node scripts\\check.cjs && node --test",
+    "test:e2e": "playwright test",
+    "test": "npm run check && npm run test:e2e"
   },
   "keywords": [],
   "author": "",
