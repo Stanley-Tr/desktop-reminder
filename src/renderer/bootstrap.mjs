@@ -18,7 +18,8 @@ async function start() {
       scenario,
       onHostCommand: (command) => {
         document.querySelector('#preview-command').textContent = command.taskDocumentName
-          ? `${command.type}: ${command.taskDocumentName}` : command.type;
+          ? `${command.type}: ${command.taskDocumentName}`
+          : command.url ? `${command.type}: ${command.url}` : command.type;
       }
     });
     backend = preview.backend;

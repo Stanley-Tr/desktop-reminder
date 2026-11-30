@@ -99,6 +99,10 @@ export interface DesktopReminderBackend {
     readonly listTaskDocuments: () => Promise<string[]>;
     /** Recoverable launch failures publish operation error and resolve without a result. */
     readonly openReminderEditor: (name: string) => Promise<void>;
+    /** Reports whether the configured browser executable is available without launching it. */
+    readonly checkExternalLinkAvailability: () => Promise<boolean>;
+    /** Opens one validated HTTP or HTTPS URL in the configured browser. */
+    readonly openExternalLink: (url: string) => Promise<void>;
     readonly openContextMenu: () => Promise<void>;
     readonly exit: () => Promise<void>;
   };

@@ -26,7 +26,9 @@
 
 单击 checkbox 完成时仅修改该行并追加当天 `[completion::YYYY-MM-DD]`；在 Completed 中取消选择会移除 lowercase completion metadata。
 
-有效的简单 Markdown 链接 URL 中即使包含 `[start::...]`、`[repeat::...]` 或 `[completion::...]`，这些文字也不会作为任务 metadata 处理或在切换任务时被改写。当前链接仍按原始文字显示，不可点击；裸 URL 和无效链接仍按原有 metadata 规则处理。
+任务文字支持 `[说明](https://example.com/path)` 和 HTTP 链接：卡片显示说明，点击后默认使用 `C:\Program Files\Google\Chrome\Application\chrome.exe` 打开。裸 URL 和不支持的 Markdown 链接保持普通文字；Task Note 正文仍按纯文本显示。若浏览器不可用，卡片会报告错误并禁用链接。
+
+有效链接 URL 中即使包含 `[start::...]`、`[repeat::...]` 或 `[completion::...]`，这些文字也不会作为任务 metadata 处理或在切换任务时被改写；链接之外的 metadata 继续按原规则处理。
 
 ## 为 Task 添加 Task Note
 

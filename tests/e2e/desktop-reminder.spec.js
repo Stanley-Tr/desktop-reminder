@@ -83,6 +83,24 @@ test('real preload and fake satisfy the same frontend contract and separate pres
   assert.deepEqual(result.preferenceKeys, ['checkbox', 'emptyState', 'layout', 'text', 'window']);
 });
 
+test('real preload rejects non-HTTP external links before browser launch', async () => {
+  const source = await fs.readFile(path.join(dataDirectory, 'tasks', 'reminders.md'), 'utf8');
+  const result = await window.evaluate(async () => {
+    const available = await window.desktopReminder.app.checkExternalLinkAvailability();
+    try {
+      await window.desktopReminder.app.openExternalLink('file:///C:/Windows/win.ini');
+      return { available, rejected: false };
+    } catch (error) {
+      return { available, rejected: true, message: error.message };
+    }
+  });
+
+  assert.equal(typeof result.available, 'boolean');
+  assert.equal(result.rejected, true);
+  assert.match(result.message, /absolute HTTP or HTTPS URL/);
+  assert.equal(await fs.readFile(path.join(dataDirectory, 'tasks', 'reminders.md'), 'utf8'), source);
+});
+
 test('configured colors, opacity and group typography are applied by the frontend', async () => {
   await fs.writeFile(path.join(dataDirectory, 'settings.json'), JSON.stringify({
     window: { backgroundOpacity: 0.65 },

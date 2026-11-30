@@ -3,6 +3,8 @@ const { app, globalShortcut, ipcMain } = require('electron');
 const { ReminderService } = require('./application/reminder-service');
 const { SettingsService } = require('./application/settings-service');
 const { ExternalEditor } = require('./infrastructure/external-editor');
+const { ExternalLinkOpener } = require('./infrastructure/external-link-opener');
+const { isValidHttpUrl } = require('./shared/simple-markdown-links');
 const { ChinaWorkdayScheduleRepository } = require('./infrastructure/china-workday-schedule-repository');
 const { TaskDocumentRepository } = require('./infrastructure/task-document-repository');
 const { TaskOperations } = require('./infrastructure/task-operations');
@@ -23,6 +25,7 @@ if (!hasSingleInstanceLock) {
   let taskOperations;
   let settingsService;
   let externalEditor;
+  let externalLinkOpener;
   let currentView = 'active';
   let showShortcut;
 
@@ -64,6 +67,7 @@ if (!hasSingleInstanceLock) {
       command: settings.editor.command,
       taskDocumentsPath
     });
+    externalLinkOpener = new ExternalLinkOpener();
 
     trayManager = new TrayManager({
       iconPath: path.join(__dirname, '..', 'assets', 'tray-icon.png'),
@@ -128,6 +132,16 @@ if (!hasSingleInstanceLock) {
     ipcMain.handle('app:open-reminder-editor', (_event, taskDocumentName) => (
       openReminderEditor(validateTaskDocumentName(taskDocumentName))
     ));
+    ipcMain.handle('app:check-external-link-availability', async () => {
+      try {
+        await externalLinkOpener.checkAvailability();
+        return true;
+      } catch (error) {
+        console.error('Configured link browser is unavailable.', error);
+        return false;
+      }
+    });
+    ipcMain.handle('app:open-external-link', (_event, url) => openExternalLink(validateExternalUrl(url)));
     ipcMain.handle('app:exit', exitApplication);
   }
 
@@ -137,6 +151,15 @@ if (!hasSingleInstanceLock) {
     } catch (error) {
       console.error('Unable to open the configured reminder editor.', error);
       sendOperationError({ code: 'REMINDER_EDITOR_OPEN_FAILED' });
+    }
+  }
+
+  async function openExternalLink(url) {
+    try {
+      await externalLinkOpener.open(url);
+    } catch (error) {
+      console.error('Unable to open external link in the configured browser.', error);
+      sendOperationError({ code: 'EXTERNAL_LINK_OPEN_FAILED' });
     }
   }
 
@@ -238,6 +261,13 @@ function validateTaskDocumentName(name) {
   }
 
   return name;
+}
+
+function validateExternalUrl(url) {
+  if (!isValidHttpUrl(url)) {
+    throw new TypeError('External link must be an absolute HTTP or HTTPS URL.');
+  }
+  return url;
 }
 
 function validateReminderReference(reference) {

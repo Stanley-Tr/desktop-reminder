@@ -1,3 +1,5 @@
+const { findSimpleMarkdownLinks } = require('../shared/simple-markdown-links');
+
 function parseReminders(markdown) {
   const lines = splitLines(markdown);
   const noteCandidates = findTaskNoteCandidates(lines);
@@ -517,41 +519,7 @@ function getMetadataMatches(text, pattern) {
 }
 
 function findLinkUrlRanges(text) {
-  const ranges = [];
-  let bracketDepth = 0;
-  for (let index = 0; index < text.length; index += 1) {
-    if (text[index] === '\\') {
-      index += 1;
-      continue;
-    }
-    if (text[index] === '[') {
-      if (bracketDepth === 0 && text[index - 1] !== '!') {
-        const match = /^\[([^\[\]\\\r\n]+)\]\((https?:\/\/[^\s()\\]+)\)/i.exec(text.slice(index));
-        if (match && match[1].trim() && isHttpUrl(match[2])) {
-          const start = index + match[1].length + 3;
-          ranges.push({ start, end: start + match[2].length });
-          index += match[0].length - 1;
-          continue;
-        }
-      }
-      bracketDepth += 1;
-    } else if (text[index] === ']' && bracketDepth > 0) {
-      bracketDepth -= 1;
-    }
-  }
-  return ranges;
-}
-
-function isHttpUrl(value) {
-  try {
-    const url = new URL(value);
-    return (url.protocol === 'http:' || url.protocol === 'https:') && url.hostname.length > 0;
-  } catch (error) {
-    if (error instanceof TypeError) {
-      return false;
-    }
-    throw error;
-  }
+  return findSimpleMarkdownLinks(text).map(({ urlStart, urlEnd }) => ({ start: urlStart, end: urlEnd }));
 }
 
 function appendCompletionMarker(text, completionDate) {

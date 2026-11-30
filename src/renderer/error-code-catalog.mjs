@@ -10,5 +10,6 @@ export const operationErrorMessages = Object.freeze({
   REMINDER_EDITOR_OPEN_FAILED: '无法打开配置的 reminders editor。',
   SETTINGS_RELOAD_FAILED: '无法读取 settings.json，已使用默认设置。',
   FRONTEND_REQUEST_FAILED: '无法更新提醒。请使用 Reload reminders 重试。',
-  TASK_DOCUMENT_LIST_FAILED: '无法列出 Task Documents。请检查 Terminal 日志后重试。'
+  TASK_DOCUMENT_LIST_FAILED: '无法列出 Task Documents。请检查 Terminal 日志后重试。',
+  EXTERNAL_LINK_OPEN_FAILED: '无法使用配置的浏览器打开链接。请检查浏览器安装和设置。'
 });

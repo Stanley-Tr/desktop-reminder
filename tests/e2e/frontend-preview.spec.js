@@ -48,6 +48,71 @@ test('ordinary completion and restoration use the fake contract, not frontend bu
   await expect(window.getByLabel('Toggle Review the daily plan')).not.toBeChecked();
 });
 
+test('renders and opens task links without changing checkbox or Task Note behavior', async () => {
+  await chooseScenario('links');
+  const firstLink = window.getByRole('link', { name: 'link-1', exact: true });
+  const firstItem = window.locator('.reminder-item').filter({ has: firstLink });
+  await expect(firstLink).toHaveAttribute('href', 'https://example.com/1/[start::2026-12-01]');
+  await expect(firstLink).toHaveAttribute('title', 'https://example.com/1/[start::2026-12-01]');
+  await expect(window.getByRole('link', { name: 'second-link' })).toBeVisible();
+  await expect(window.getByRole('link', { name: 'release' })).toBeVisible();
+  await expect(firstItem.getByRole('checkbox')).not.toBeChecked();
+
+  await firstLink.hover();
+  await expect(firstLink).toHaveAttribute('title', 'https://example.com/1/[start::2026-12-01]');
+  await firstLink.click();
+  await expect(window.locator('#preview-command'))
+    .toHaveText('open-external-link: https://example.com/1/[start::2026-12-01]');
+  await expect(firstItem.getByRole('checkbox')).not.toBeChecked();
+
+  const secondLink = window.getByRole('link', { name: 'second-link' });
+  await secondLink.focus();
+  await window.keyboard.press('Enter');
+  await expect(window.locator('#preview-command'))
+    .toHaveText('open-external-link: https://example.com/second');
+  await expect(firstItem.getByRole('checkbox')).not.toBeChecked();
+
+  await window.locator('.task-note-trigger').first().click();
+  const dialog = window.getByRole('dialog');
+  await expect(dialog.locator('.task-note-dialog-title')).toHaveText('Review the daily plan link-1 and second-link');
+  await expect(dialog.locator('.task-note-dialog-title a')).toHaveCount(0);
+  await expect(dialog.locator('.task-note-dialog-content'))
+    .toHaveText('Literal [note-link](https://example.com/note) Task Note text.');
+  await window.keyboard.press('Escape');
+
+  await firstItem.getByRole('checkbox').focus();
+  await window.keyboard.press('Tab');
+  await expect(firstLink).toBeFocused();
+  await window.keyboard.press('Tab');
+  await expect(window.getByRole('link', { name: 'second-link', exact: true })).toBeFocused();
+  await window.keyboard.press('Enter');
+  await expect(window.locator('#preview-command'))
+    .toHaveText('open-external-link: https://example.com/second');
+
+  await firstItem.locator('.reminder-item-label').first().click();
+  await expect(firstItem).toHaveCount(0);
+
+  await selectView('Upcoming');
+  await expect(window.getByRole('link', { name: 'link-9' })).toBeVisible();
+  await selectView('Inbox');
+  await expect(window.getByRole('link', { name: 'link-10' })).toBeVisible();
+  await selectView('Completed');
+  await expect(window.getByRole('link', { name: 'link-11' })).toBeVisible();
+});
+
+test('disables links and reports unavailable or failed browser opening', async () => {
+  await chooseScenario('browser-unavailable');
+  await expect(window.locator('#operation-error-message')).toContainText('EXTERNAL_LINK_OPEN_FAILED');
+  await expect(window.getByRole('link', { name: 'link-1', exact: true })).toHaveAttribute('aria-disabled', 'true');
+
+  await chooseScenario('link-error');
+  const link = window.getByRole('link', { name: 'link-1', exact: true });
+  await expect(link).toHaveAttribute('aria-disabled', 'false');
+  await link.click();
+  await expect(window.locator('#operation-error-message')).toContainText('EXTERNAL_LINK_OPEN_FAILED');
+  await expect(window.getByRole('link', { name: 'link-1', exact: true })).toHaveAttribute('aria-disabled', 'true');
+});
+
 test('existing menus support keyboard navigation and focus restoration without new shortcuts', async () => {
   await window.locator('#view-toggle').focus();
   await window.keyboard.press('Enter');

@@ -48,7 +48,8 @@ function assertViewShape(view) {
 test('factory exports the exact scenario list and keeps its controller outside the contract', () => {
   assert.deepEqual(FAKE_SCENARIOS, [
     'normal', 'empty', 'long-content', 'loading', 'partial-error',
-    'toggle-error', 'load-rejection', 'reload-error', 'editor-error', 'settings-error'
+    'toggle-error', 'load-rejection', 'reload-error', 'editor-error', 'settings-error',
+    'links', 'link-error', 'browser-unavailable'
   ]);
   assert.ok(Object.isFrozen(FAKE_SCENARIOS));
   for (const scenario of FAKE_SCENARIOS) {
@@ -58,12 +59,29 @@ test('factory exports the exact scenario list and keeps its controller outside t
     assert.deepEqual(Object.keys(fake.backend.reminders).sort(), ['changeView', 'load', 'reload', 'toggle']);
     assert.deepEqual(Object.keys(fake.backend.settings), ['reload']);
     assert.deepEqual(Object.keys(fake.backend.app).sort(), [
-      'exit', 'listTaskDocuments', 'openContextMenu', 'openReminderEditor'
+      'checkExternalLinkAvailability', 'exit', 'listTaskDocuments', 'openContextMenu',
+      'openExternalLink', 'openReminderEditor'
     ]);
     assert.deepEqual(Object.keys(fake.backend.events).sort(), [
       'onOperationError', 'onRemindersChanged', 'onSettingsChanged', 'onViewChanged'
     ]);
   }
+});
+
+test('fake backend records link opening and models an unavailable browser', async () => {
+  const commands = [];
+  const { backend } = createFakeBackend({
+    scenario: 'links',
+    onHostCommand: (command) => commands.push(command)
+  });
+  const url = 'https://example.com/doc';
+
+  assert.equal(await backend.app.checkExternalLinkAvailability(), true);
+  await backend.app.openExternalLink(url);
+  assert.deepEqual(commands, [{ type: 'open-external-link', url }]);
+
+  const unavailable = createFakeBackend({ scenario: 'browser-unavailable' });
+  assert.equal(await unavailable.backend.app.checkExternalLinkAvailability(), false);
 });
 
 test('declarations and fake modules contain no implementation or transport dependencies', async () => {

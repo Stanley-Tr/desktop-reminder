@@ -354,7 +354,8 @@ h2 {
 }
 
 .reminder-item:has(input:focus-visible),
-.reminder-item:has(.task-note-trigger:focus-visible) {
+.reminder-item:has(.task-note-trigger:focus-visible),
+.reminder-item:has(.task-text-link:focus-visible) {
   background: color-mix(in srgb, var(--checkbox-accent-color) 10%, transparent);
 }
 
@@ -371,6 +372,30 @@ h2 {
 .reminder-item-label,
 .reminder-item-date-label {
   cursor: pointer;
+}
+
+.task-text-link {
+  color: var(--checkbox-hover-color);
+  text-decoration: underline;
+  text-underline-offset: 0.1em;
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+}
+
+.task-text-link:hover {
+  text-decoration: underline;
+}
+
+.task-text-link:focus-visible {
+  border-radius: 2px;
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.task-text-link[aria-disabled="true"] {
+  color: var(--chrome-muted);
+  cursor: not-allowed;
+  pointer-events: none;
 }
 
 .task-note-trigger {

@@ -111,6 +111,15 @@ export function createFixtureState(scenario) {
     });
   }
 
+  if (['links', 'link-error', 'browser-unavailable'].includes(scenario)) {
+    records.forEach((record, index) => {
+      record.text = `${record.text} [link-${index + 1}](https://example.com/${index + 1}/[start::2026-12-01])`;
+    });
+    records[0].text += ' and [second-link](https://example.com/second)';
+    records[0].note.paragraphs = ['Literal [note-link](https://example.com/note) Task Note text.'];
+    main.text = 'Prepare the [release](https://example.com/release)';
+  }
+
   const documents = ['work.md', 'personal.md'];
   if (scenario === 'partial-error') documents.push('unavailable.md');
   return { documents, records };

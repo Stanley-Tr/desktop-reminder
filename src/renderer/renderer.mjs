@@ -17,6 +17,8 @@ export function mountDesktopReminder({ backend, preferences, root = document }) 
   let openMenuTrigger = null;
   let editMenuRequest = 0;
   let requestFailed = false;
+  let externalLinksEnabled = true;
+  let activeOperationErrorCode = null;
   let currentSettings = preferences.current;
   const content = document.querySelector('#content');
   const editButton = document.querySelector('#edit-reminders');
@@ -67,7 +69,10 @@ export function mountDesktopReminder({ backend, preferences, root = document }) 
   subscriptions.push(
     reminderApi.events.onSettingsChanged(() => {
       applySettings(preferences.current);
-      runCommand('Unable to apply frontend settings.', () => taskViewState.load(), console.error);
+      runCommand('Unable to apply frontend settings.', async () => {
+        await refreshExternalLinkAvailability();
+        await taskViewState.load();
+      }, console.error);
     }),
     reminderApi.events.onRemindersChanged(() => (
       runCommand('Unable to refresh reminders.', () => taskViewState.remindersChanged(), console.error)
@@ -75,9 +80,16 @@ export function mountDesktopReminder({ backend, preferences, root = document }) 
     reminderApi.events.onViewChanged((view) => (
       runCommand('Unable to load the selected view.', () => taskViewState.changeView(view), console.error)
     )),
-    reminderApi.events.onOperationError((error) => (
-      runCommand('Unable to recover reminders.', () => taskViewState.showOperationError(error), console.error)
-    ))
+    reminderApi.events.onOperationError((error) => {
+      if (error?.code === 'EXTERNAL_LINK_OPEN_FAILED') {
+        externalLinksEnabled = false;
+      }
+      return runCommand(
+        'Unable to recover reminders.',
+        () => taskViewState.showOperationError(error),
+        console.error
+      );
+    })
   );
 
   listen(dismissOperationErrorButton, 'click', taskViewState.dismissOperationError);
@@ -238,7 +250,25 @@ export function mountDesktopReminder({ backend, preferences, root = document }) 
       presentRequestFailure();
       throw error;
     }
+    await refreshExternalLinkAvailability();
     await taskViewState.load();
+  }
+
+  async function refreshExternalLinkAvailability() {
+    let available;
+    try {
+      available = await reminderApi.app.checkExternalLinkAvailability();
+    } catch (error) {
+      console.error('Unable to check the configured link browser.', error);
+      available = false;
+    }
+
+    externalLinksEnabled = available;
+    if (!available) {
+      presentOperationError({ code: 'EXTERNAL_LINK_OPEN_FAILED', documentNames: [] });
+    } else if (activeOperationErrorCode === 'EXTERNAL_LINK_OPEN_FAILED') {
+      taskViewState.dismissOperationError();
+    }
   }
 
   function renderReminders(reminderView, { view, errorReference }) {
@@ -383,7 +413,7 @@ export function mountDesktopReminder({ backend, preferences, root = document }) 
     text.className = 'reminder-item-text';
 
     if (isMainTask) {
-      text.textContent = item.text;
+      text.append(createTaskText(item.text).element);
       if (hasTaskNote(item)) {
         text.append(createTaskNoteTrigger(item));
       }
@@ -395,7 +425,8 @@ export function mountDesktopReminder({ backend, preferences, root = document }) 
     checkbox.type = 'checkbox';
     checkbox.id = `reminder-checkbox-${++reminderInputId}`;
     checkbox.checked = item.completed;
-    checkbox.setAttribute('aria-label', `Toggle ${item.text}`);
+    const taskText = createTaskText(item.text, checkbox);
+    checkbox.setAttribute('aria-label', `Toggle ${taskText.visibleText}`);
     checkbox.addEventListener('change', async () => {
       checkbox.disabled = true;
       try {
@@ -408,11 +439,7 @@ export function mountDesktopReminder({ backend, preferences, root = document }) 
       }
     });
 
-    const label = document.createElement('label');
-    label.className = 'reminder-item-label';
-    label.htmlFor = checkbox.id;
-    label.textContent = item.text;
-    text.append(label);
+    text.append(taskText.element);
     if (hasTaskNote(item)) {
       text.append(createTaskNoteTrigger(item));
     }
@@ -430,6 +457,73 @@ export function mountDesktopReminder({ backend, preferences, root = document }) 
     }
     container.append(checkbox, text);
     return container;
+  }
+
+  function createTaskText(value, checkbox = null, { interactiveLinks = true } = {}) {
+    const fragment = document.createDocumentFragment();
+    const links = window.desktopReminderLinks.findSimpleMarkdownLinks(value);
+    let cursor = 0;
+    let visibleText = '';
+
+    for (const link of links) {
+      const plainText = value.slice(cursor, link.start);
+      appendTaskTextSegment(fragment, plainText, checkbox);
+      visibleText += plainText;
+
+      if (interactiveLinks) {
+        const anchor = document.createElement('a');
+        anchor.className = 'task-text-link';
+        anchor.href = link.url;
+        anchor.title = link.url;
+        anchor.setAttribute('aria-description', link.url);
+        anchor.textContent = link.label;
+        anchor.setAttribute('aria-disabled', String(!externalLinksEnabled));
+        if (!externalLinksEnabled) {
+          anchor.tabIndex = -1;
+        }
+        anchor.addEventListener('click', (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          if (!externalLinksEnabled) {
+            return;
+          }
+          void reminderApi.app.openExternalLink(link.url).catch((error) => {
+            console.error('Unable to request external link opening.', error);
+            externalLinksEnabled = false;
+            presentOperationError({ code: 'EXTERNAL_LINK_OPEN_FAILED', documentNames: [] });
+            void runCommand('Unable to refresh reminders after link failure.', () => taskViewState.load());
+          });
+        });
+        fragment.append(anchor);
+      } else {
+        const label = document.createElement('span');
+        label.textContent = link.label;
+        fragment.append(label);
+      }
+
+      visibleText += link.label;
+      cursor = link.end;
+    }
+
+    const plainText = value.slice(cursor);
+    appendTaskTextSegment(fragment, plainText, checkbox);
+    visibleText += plainText;
+    return { element: fragment, visibleText };
+  }
+
+  function appendTaskTextSegment(parent, value, checkbox) {
+    if (!value) {
+      return;
+    }
+    if (!checkbox) {
+      parent.append(document.createTextNode(value));
+      return;
+    }
+    const label = document.createElement('label');
+    label.className = 'reminder-item-label';
+    label.htmlFor = checkbox.id;
+    label.textContent = value;
+    parent.append(label);
   }
 
   function hasTaskNote(item) {
@@ -488,7 +582,7 @@ export function mountDesktopReminder({ backend, preferences, root = document }) 
     const title = document.createElement('h2');
     title.className = 'task-note-dialog-title';
     title.id = titleId;
-    title.textContent = item.text;
+    title.append(createTaskText(item.text, null, { interactiveLinks: false }).element);
     const description = document.createElement('p');
     description.className = 'task-note-dialog-description';
     description.textContent = 'Task Note';
@@ -587,12 +681,14 @@ export function mountDesktopReminder({ backend, preferences, root = document }) 
       return;
     }
     if (error === null) {
+      activeOperationErrorCode = null;
       operationError.hidden = true;
       operationErrorMessage.textContent = '';
       return;
     }
 
     const { code, documentNames } = error;
+    activeOperationErrorCode = code;
     const message = operationErrorMessages[code] || '操作失败，请检查 Terminal 日志。';
     operationErrorMessage.textContent = documentNames.length > 0
       ? `[${code}] ${message} ${documentNames.join('、')}`

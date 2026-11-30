@@ -16,6 +16,8 @@ contextBridge.exposeInMainWorld('desktopReminder', {
     openContextMenu: () => ipcRenderer.invoke('app:open-context-menu'),
     listTaskDocuments: () => ipcRenderer.invoke('app:list-task-documents'),
     openReminderEditor: (taskDocumentName) => ipcRenderer.invoke('app:open-reminder-editor', taskDocumentName),
+    checkExternalLinkAvailability: () => ipcRenderer.invoke('app:check-external-link-availability'),
+    openExternalLink: (url) => ipcRenderer.invoke('app:open-external-link', url),
     exit: () => ipcRenderer.invoke('app:exit')
   },
   events: {

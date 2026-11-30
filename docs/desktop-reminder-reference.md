@@ -58,7 +58,13 @@ Main Task 的 Note 必须位于 Main Task 与直接 Sub-task 之间。有效 Not
 
 ## 行内 metadata、完成与循环
 
-只有小写 metadata 有特殊含义，且都从 checkbox Task 的可见文本中隐藏。大小写不同的形式（如 `[Start::2026-09-01]`）保留为普通可见文本。有效简单 Markdown 链接 URL 中的 metadata 样式文本属于 URL，不参与分类、完成或循环，也不会被隐藏或改写；URL 以外的 metadata 仍按原规则处理。此阶段链接仍以原始文本显示，不可点击。
+只有小写 metadata 有特殊含义，且都从 checkbox Task 的可见文本中隐藏。大小写不同的形式（如 `[Start::2026-09-01]`）保留为普通可见文本。有效简单 Markdown 链接 URL 中的 metadata 样式文本属于 URL，不参与分类、完成或循环，也不会被隐藏或改写；URL 以外的 metadata 仍按原规则处理。
+
+### Task text links
+
+Task、Sub-task 和可见 Main Task 支持简单的 `[说明](https://example.com/path)` 与 `[说明](http://example.com/path)`。卡片只显示说明；单击说明使用配置浏览器打开目标。链接可用 Tab 聚焦并用 Enter 打开，hover 显示完整 URL。链接文字不触发 checkbox；任务文字其他部分保留原有 checkbox 操作。多个链接分别独立操作。
+
+裸 URL、空说明、其他协议、无效地址、图片语法、嵌套/转义链接及带 title 的 Markdown 链接不转换，按原文字显示。Task Note 正文始终为纯文本；Task Note 标题里的链接只显示说明，不可点击。默认浏览器程序为 `C:\Program Files\Google\Chrome\Application\chrome.exe`。若该浏览器不可用，卡片显示错误并禁用链接；修复后使用 `Reload settings` 重试。
 
 | 标记 | 规则 |
 | --- | --- |

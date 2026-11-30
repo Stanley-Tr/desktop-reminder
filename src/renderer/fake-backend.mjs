@@ -2,14 +2,15 @@ import { createFixtureState, projectFixture } from './fake-fixtures.mjs';
 
 export const FAKE_SCENARIOS = Object.freeze([
   'normal', 'empty', 'long-content', 'loading', 'partial-error',
-  'toggle-error', 'load-rejection', 'reload-error', 'editor-error', 'settings-error'
+  'toggle-error', 'load-rejection', 'reload-error', 'editor-error', 'settings-error',
+  'links', 'link-error', 'browser-unavailable'
 ]);
 
 const VIEWS = ['active', 'completed', 'upcoming', 'inbox'];
 
 /**
  * Browser-only scripted backend. Zero latency still yields asynchronously; loading has a 600ms floor.
- * onHostCommand receives { type, taskDocumentName? } development records, never launches an editor.
+ * onHostCommand receives development commands, never launches an editor or browser.
  * The controller resets fixture mutations, retains the selected view, and emits changed only on use.
  * Pending reads/writes retain their old fixtures, so they cannot mutate a freshly selected scenario.
  * partial-error announces its initial partial read once on settings.reload, never on load.
@@ -160,6 +161,21 @@ export function createFakeBackend({ scenario = 'normal', latency = 0, onHostComm
         }
         await onHostCommand({ type: 'open-reminder-editor', taskDocumentName: name });
       },
+      async checkExternalLinkAvailability() {
+        await wait();
+        return scenario !== 'browser-unavailable';
+      },
+      async openExternalLink(url) {
+        if (typeof url !== 'string') {
+          throw new TypeError('External link URL must be a string.');
+        }
+        await wait();
+        if (scenario === 'link-error') {
+          emit('operationError', { code: 'EXTERNAL_LINK_OPEN_FAILED' });
+          return;
+        }
+        await onHostCommand({ type: 'open-external-link', url });
+      },
       async openContextMenu() {
         await wait();
         await onHostCommand({ type: 'open-context-menu' });
@@ -179,10 +195,14 @@ export function createFakeBackend({ scenario = 'normal', latency = 0, onHostComm
 
   function setScenario(name) {
     validateScenario(name);
+    const previousLinkAvailability = scenario !== 'browser-unavailable';
     scenario = name;
     state = createFixtureState(name);
     partialErrorPending = name === 'partial-error';
     emit('remindersChanged');
+    if (previousLinkAvailability !== (scenario !== 'browser-unavailable')) {
+      emit('settingsChanged');
+    }
   }
 
   return { backend, setScenario };
