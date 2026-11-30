@@ -58,7 +58,7 @@ Main Task 的 Note 必须位于 Main Task 与直接 Sub-task 之间。有效 Not
 
 ## 行内 metadata、完成与循环
 
-只有小写 metadata 有特殊含义，且都从 checkbox Task 的可见文本中隐藏。大小写不同的形式（如 `[Start::2026-09-01]`）保留为普通可见文本。
+只有小写 metadata 有特殊含义，且都从 checkbox Task 的可见文本中隐藏。大小写不同的形式（如 `[Start::2026-09-01]`）保留为普通可见文本。有效简单 Markdown 链接 URL 中的 metadata 样式文本属于 URL，不参与分类、完成或循环，也不会被隐藏或改写；URL 以外的 metadata 仍按原规则处理。此阶段链接仍以原始文本显示，不可点击。
 
 | 标记 | 规则 |
 | --- | --- |

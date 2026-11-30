@@ -26,6 +26,8 @@
 
 单击 checkbox 完成时仅修改该行并追加当天 `[completion::YYYY-MM-DD]`；在 Completed 中取消选择会移除 lowercase completion metadata。
 
+有效的简单 Markdown 链接 URL 中即使包含 `[start::...]`、`[repeat::...]` 或 `[completion::...]`，这些文字也不会作为任务 metadata 处理或在切换任务时被改写。当前链接仍按原始文字显示，不可点击；裸 URL 和无效链接仍按原有 metadata 规则处理。
+
 ## 为 Task 添加 Task Note
 
 Task Note 用于保存不适合放在短 Task 文本中的背景、理由和约束。它只能跟在一个独立 checkbox Task 或 plain Main Task 的下一物理行；`[note]` 与 `[/note]` 必须都是第 1 列、全小写且独占一行。

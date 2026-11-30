@@ -293,7 +293,7 @@ function getUnitCompletionDate(document, unit) {
 }
 
 function getCompletionDate(document, item) {
-  const markers = Array.from(getItemSourceText(document, item.reference).matchAll(/\[completion::([^\]]*)\]/g));
+  const markers = getMetadataMatches(getItemSourceText(document, item.reference), /\[completion::([^\]]*)\]/g);
   return markers.length === 1 && isCalendarDate(markers[0][1]) ? markers[0][1] : null;
 }
 
@@ -302,8 +302,8 @@ function getRecurringScheduleAnchor(document, item) {
     return null;
   }
   const sourceText = getItemSourceText(document, item.reference);
-  const startMarkers = Array.from(sourceText.matchAll(/\[start::([^\]]*)\]/g));
-  const repeatMarkers = Array.from(sourceText.matchAll(/\[repeat::([^\]]*)\]/g));
+  const startMarkers = getMetadataMatches(sourceText, /\[start::([^\]]*)\]/g);
+  const repeatMarkers = getMetadataMatches(sourceText, /\[repeat::([^\]]*)\]/g);
   if (startMarkers.length !== 1 || !isCalendarDate(startMarkers[0][1])
     || repeatMarkers.length !== 1 || !isSupportedRepeatMarker(repeatMarkers[0][1])) {
     return null;
@@ -340,8 +340,8 @@ function toggleRecurringReminder(document, reference, workdays) {
     throw new RecurrenceError('RECURRENCE_TASK_NOT_INDEPENDENT');
   }
   const sourceText = getItemSourceText(document, reference);
-  const startMarkers = Array.from(sourceText.matchAll(/\[start::([^\]]*)\]/g));
-  const repeatMarkers = Array.from(sourceText.matchAll(/\[repeat::([^\]]*)\]/g));
+  const startMarkers = getMetadataMatches(sourceText, /\[start::([^\]]*)\]/g);
+  const repeatMarkers = getMetadataMatches(sourceText, /\[repeat::([^\]]*)\]/g);
   if (startMarkers.length !== 1 || !isCalendarDate(startMarkers[0][1])) {
     throw new RecurrenceError('RECURRENCE_START_MARKER_INVALID');
   }
@@ -352,19 +352,24 @@ function toggleRecurringReminder(document, reference, workdays) {
   const lineIndex = reference.lineNumber - 1;
   return serializeLines(document.lines.map((line, index) => (
     index === lineIndex
-      ? { ...line, content: line.content.replace(startMarkers[0][0], `[start::${nextStartDate}]`) }
+      ? {
+        ...line,
+        content: line.content.slice(0, line.content.length - sourceText.length + startMarkers[0].index)
+          + `[start::${nextStartDate}]`
+          + sourceText.slice(startMarkers[0].index + startMarkers[0][0].length)
+      }
       : line
   )));
 }
 
 function hasRepeatMarker(document, reference) {
-  return /\[repeat::[^\]]*\]/.test(getItemSourceText(document, reference));
+  return getMetadataMatches(getItemSourceText(document, reference), /\[repeat::[^\]]*\]/g).length > 0;
 }
 
 function hasWorkdayRepeatMarker(document) {
-  return document.items.some((item) => /\[repeat::workday(?::[^\]]*)?\]/.test(
-    document.lines[item.reference.lineNumber - 1].content
-  ));
+  return document.items.some((item) => getMetadataMatches(
+    document.lines[item.reference.lineNumber - 1].content, /\[repeat::workday(?::[^\]]*)?\]/g
+  ).length > 0);
 }
 
 function validateChinaWorkdays(workdays) {
@@ -486,21 +491,67 @@ function removeMetadataMarkers(text) {
 }
 
 function removeMarkers(text, markerPattern) {
-  const parts = text.split(markerPattern);
-  if (parts.length === 1) {
+  const markers = getMetadataMatches(text, markerPattern);
+  if (markers.length === 0) {
     return text;
   }
-  let cleanedText = parts[0];
-  for (let index = 1; index < parts.length; index += 1) {
+  let cleanedText = text.slice(0, markers[0].index);
+  for (let index = 0; index < markers.length; index += 1) {
     const beforeMarker = cleanedText.replace(/[ \t]+$/, '');
-    const afterMarker = parts[index].replace(/^[ \t]+/, '');
+    const end = markers[index].index + markers[index][0].length;
+    const afterMarker = text.slice(end, markers[index + 1]?.index).replace(/^[ \t]+/, '');
     cleanedText = beforeMarker && afterMarker ? `${beforeMarker} ${afterMarker}` : `${beforeMarker}${afterMarker}`;
   }
   return cleanedText.replace(/[ \t]+$/, '');
 }
 
 function extractStartDate(text) {
-  return /\[start::([^\]]*)\]/.exec(text)?.[1] ?? null;
+  return getMetadataMatches(text, /\[start::([^\]]*)\]/g)[0]?.[1] ?? null;
+}
+
+function getMetadataMatches(text, pattern) {
+  const urlRanges = findLinkUrlRanges(text);
+  return Array.from(text.matchAll(pattern)).filter((match) => !urlRanges.some(
+    ({ start, end }) => match.index >= start && match.index < end
+  ));
+}
+
+function findLinkUrlRanges(text) {
+  const ranges = [];
+  let bracketDepth = 0;
+  for (let index = 0; index < text.length; index += 1) {
+    if (text[index] === '\\') {
+      index += 1;
+      continue;
+    }
+    if (text[index] === '[') {
+      if (bracketDepth === 0 && text[index - 1] !== '!') {
+        const match = /^\[([^\[\]\\\r\n]+)\]\((https?:\/\/[^\s()\\]+)\)/i.exec(text.slice(index));
+        if (match && match[1].trim() && isHttpUrl(match[2])) {
+          const start = index + match[1].length + 3;
+          ranges.push({ start, end: start + match[2].length });
+          index += match[0].length - 1;
+          continue;
+        }
+      }
+      bracketDepth += 1;
+    } else if (text[index] === ']' && bracketDepth > 0) {
+      bracketDepth -= 1;
+    }
+  }
+  return ranges;
+}
+
+function isHttpUrl(value) {
+  try {
+    const url = new URL(value);
+    return (url.protocol === 'http:' || url.protocol === 'https:') && url.hostname.length > 0;
+  } catch (error) {
+    if (error instanceof TypeError) {
+      return false;
+    }
+    throw error;
+  }
 }
 
 function appendCompletionMarker(text, completionDate) {

@@ -2,10 +2,82 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 const {
   getRemindersForView,
+  hasRepeatMarker,
+  hasWorkdayRepeatMarker,
   parseReminders,
   toggleRecurringReminder,
   toggleReminder
 } = require('../src/domain/markdown-reminders');
+
+test('keeps start metadata inside a valid link URL visible and classifies the Task as Inbox', () => {
+  const text = 'Read [docs](https://example.com/[start::2026-12-01])';
+  const document = parseReminders(`- [ ] ${text}`);
+
+  const inbox = getRemindersForView(document, 'inbox', '2026-11-30');
+  assert.equal(inbox.ungroupedItems.length, 1);
+  assert.equal(inbox.ungroupedItems[0].text, text);
+  assert.equal(getRemindersForView(document, 'upcoming', '2026-11-30').ungroupedItems.length, 0);
+});
+
+test('groups and restores a completed Task using only completion metadata outside its link URL', () => {
+  const source = '- [x] Read [docs](https://example.com/[completion::2026-11-29]) [completion::2026-11-29]';
+  const document = parseReminders(source);
+  const completed = getRemindersForView(document, 'completed');
+
+  assert.equal(completed.groups[0].title, '2026-11-29');
+  assert.equal(completed.groups[0].items[0].text, 'Read [docs](https://example.com/[completion::2026-11-29])');
+  assert.equal(
+    toggleReminder(document, document.items[0].reference, '2026-11-30'),
+    '- [ ] Read [docs](https://example.com/[completion::2026-11-29])'
+  );
+});
+
+test('advances only the external recurring start marker when the URL contains identical markers', () => {
+  const source = '- [ ] Read [docs](https://example.com/[start::2026-11-30]/[repeat::week]) [start::2026-11-30] [repeat::week]';
+  const document = parseReminders(source);
+  const active = getRemindersForView(document, 'active', '2026-11-30');
+
+  assert.equal(active.ungroupedItems[0].scheduleAnchor, '2026-11-30');
+  assert.equal(
+    toggleRecurringReminder(document, document.items[0].reference),
+    '- [ ] Read [docs](https://example.com/[start::2026-11-30]/[repeat::week]) [start::2026-12-07] [repeat::week]'
+  );
+});
+
+test('does not treat a workday repeat marker inside a link URL as a recurring Task', () => {
+  const source = '- [ ] Read [docs](https://example.com/[repeat::workday:3])';
+  const document = parseReminders(source);
+
+  assert.equal(hasRepeatMarker(document, document.items[0].reference), false);
+  assert.equal(hasWorkdayRepeatMarker(document), false);
+  assert.equal(
+    toggleReminder(document, document.items[0].reference, '2026-11-30'),
+    '- [x] Read [docs](https://example.com/[repeat::workday:3]) [completion::2026-11-30]'
+  );
+});
+
+test('protects multiple valid link URLs but leaves unsupported link syntax subject to metadata rules', () => {
+  const marker = '[start::2026-12-01]';
+  const valid = `Read [one](https://example.com/${marker}) and [two](http://example.org/a%20b/${marker})`;
+  const validDocument = parseReminders(`- [ ] ${valid}`);
+  assert.equal(getRemindersForView(validDocument, 'inbox', '2026-11-30').ungroupedItems[0].text, valid);
+
+  const unsupported = [
+    `https://example.com/${marker}`,
+    `[](https://example.com/${marker})`,
+    `[ ](https://example.com/${marker})`,
+    `[docs](mailto:person@example.com/${marker})`,
+    `[docs](https:///${marker})`,
+    `![docs](https://example.com/${marker})`,
+    `[outer [docs](https://example.com/${marker})]`,
+    `\\[docs](https://example.com/${marker})`,
+    `[docs](https://example.com/${marker} "title")`
+  ];
+  for (const text of unsupported) {
+    const document = parseReminders(`- [ ] ${text}`);
+    assert.equal(getRemindersForView(document, 'upcoming', '2026-11-30').ungroupedItems.length, 1, text);
+  }
+});
 
 test('attaches a valid Task Note to an independent Task without parsing its plain text as Tasks', () => {
   const document = parseReminders([

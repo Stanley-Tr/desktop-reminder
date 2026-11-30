@@ -288,6 +288,29 @@ test('preserves a Task Note block when closing its host', async () => {
   assert.ok((await fs.readFile(path.join(dataDirectory, 'reminders.md'), 'utf8')).includes(noteBlock));
 });
 
+test('preserves link URLs when completing an Inbox Task and Sub-task', async () => {
+  const task = 'Read [docs](https://example.com/[start::2099-01-01]/[repeat::workday])';
+  const child = 'Inspect [docs](https://example.com/[completion::2026-11-30])';
+  await fs.appendFile(path.join(dataDirectory, 'tasks', 'reminders.md'), [
+    `- [ ] ${task}`,
+    '- Linked project',
+    `    - [ ] ${child}`,
+    ''
+  ].join('\n'));
+
+  await selectView('Inbox');
+  await reloadReminders();
+  await expect(window.getByText(task, { exact: true })).toBeVisible();
+  await expect(window.getByText(child, { exact: true })).toBeVisible();
+  await window.getByLabel(`Toggle ${task}`).check();
+  await window.getByLabel(`Toggle ${child}`).check();
+
+  await expect.poll(async () => fs.readFile(path.join(dataDirectory, 'tasks', 'reminders.md'), 'utf8'))
+    .toContain(`- [x] ${task} [completion::`);
+  const source = await fs.readFile(path.join(dataDirectory, 'tasks', 'reminders.md'), 'utf8');
+  assert.ok(source.includes(`    - [x] ${child} [completion::`));
+});
+
 test('shows recurring anchors only in Active and no dates in Inbox', async () => {
   await expect(window.getByText('Recurring active 2000-01-01', { exact: true })).toBeVisible();
   await expect(window.getByText('Active item 2000-01-01', { exact: true })).toHaveCount(0);
