@@ -7,6 +7,7 @@ node_modules/
 .pi/
 data/tasks/
 data/settings.json
+data/state.json
 test-results/
 playwright-report/
 skills-lock.json

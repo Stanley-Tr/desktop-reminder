@@ -57,7 +57,7 @@ test('factory exports the exact scenario list and keeps its controller outside t
     assert.deepEqual(Object.keys(fake).sort(), ['backend', 'setScenario']);
     assert.deepEqual(Object.keys(fake.backend).sort(), ['app', 'events', 'reminders', 'settings']);
     assert.deepEqual(Object.keys(fake.backend.reminders).sort(), ['changeView', 'load', 'reload', 'toggle']);
-    assert.deepEqual(Object.keys(fake.backend.settings), ['reload']);
+    assert.deepEqual(Object.keys(fake.backend.settings).sort(), ['get', 'reload']);
     assert.deepEqual(Object.keys(fake.backend.app).sort(), [
       'checkExternalLinkAvailability', 'exit', 'listTaskDocuments', 'openContextMenu',
       'openExternalLink', 'openReminderEditor'

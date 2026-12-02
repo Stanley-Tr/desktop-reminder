@@ -155,7 +155,7 @@ for (const [markdown, reference, code] of [
   });
 }
 
-test('write failures retain the existing host code and recover actual disk content', async (t) => {
+test('write failures map raw Node codes to REMINDER_TOGGLE_FAILED and recover actual disk content', async (t) => {
   t.mock.method(console, 'error', () => {});
   const { operations, repository, events } = await createFixture(t, {
     'work.md': '- [ ] First [start::2026-11-03]'
@@ -168,11 +168,11 @@ test('write failures retain the existing host code and recover actual disk conte
 
   assert.equal(view.ungroupedItems[0].completed, false);
   assert.equal(await repository.read('work.md'), '- [ ] First [start::2026-11-03]');
-  assert.deepEqual(events, [{ type: 'error', payload: { code: 'EACCES', reference: taskReference() } }]);
+  assert.deepEqual(events, [{ type: 'error', payload: { code: 'REMINDER_TOGGLE_FAILED', reference: taskReference() } }]);
   assert.equal(JSON.stringify(events).includes('private write details'), false);
 });
 
-test('a removed target document reports its read error and reloads the remaining disk state', async (t) => {
+test('a removed target document maps ENOENT to REMINDER_TOGGLE_FAILED and reloads the remaining disk state', async (t) => {
   t.mock.method(console, 'error', () => {});
   const { operations, directory, events } = await createFixture(t, {
     'work.md': '- [ ] First [start::2026-11-03]'
@@ -180,7 +180,28 @@ test('a removed target document reports its read error and reloads the remaining
   await fs.unlink(path.join(directory, 'work.md'));
 
   assert.deepEqual(await operations.toggle('active', taskReference()), emptyView());
-  assert.deepEqual(events, [{ type: 'error', payload: { code: 'ENOENT', reference: taskReference() } }]);
+  assert.deepEqual(events, [{ type: 'error', payload: { code: 'REMINDER_TOGGLE_FAILED', reference: taskReference() } }]);
+});
+
+test('concurrent toggles on the same Task Document are serialized without losing updates', async (t) => {
+  const { operations, repository, events } = await createFixture(t, {
+    'work.md': '- [ ] First [start::2026-11-03]\n- [ ] Second [start::2026-11-03]\n'
+  });
+  const write = repository.write.bind(repository);
+  t.mock.method(repository, 'write', async (name, markdown) => {
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    return write(name, markdown);
+  });
+
+  await Promise.all([
+    operations.toggle('active', taskReference(1)),
+    operations.toggle('active', taskReference(2))
+  ]);
+
+  const saved = await repository.read('work.md');
+  assert.match(saved, /^- \[x\] First/m);
+  assert.match(saved, /^- \[x\] Second/m);
+  assert.deepEqual(events, []);
 });
 
 test('a partial write failure returns the content actually left on disk, not the planned update', async (t) => {
@@ -230,13 +251,13 @@ test('operation error takes priority over failed recovery and both failures are 
   t.mock.method(repository, 'readAll', async () => { throw new Error('recovery failed'); });
 
   assert.deepEqual(await operations.toggle('active', taskReference()), emptyView());
-  assert.deepEqual(events, [{ type: 'error', payload: { code: 'EIO', reference: taskReference() } }]);
+  assert.deepEqual(events, [{ type: 'error', payload: { code: 'REMINDER_TOGGLE_FAILED', reference: taskReference() } }]);
   assert.deepEqual(diagnostics.mock.calls.map((call) => call.arguments[0]), [
     'Unable to toggle reminder.', 'Unable to load reminders.'
   ]);
 });
 
-test('plain load preserves readable documents without publishing partial-load errors', async (t) => {
+test('plain load preserves readable documents and publishes partial-load and directory-load errors', async (t) => {
   t.mock.method(console, 'error', () => {});
   const { operations, repository, events } = await createFixture(t, {
     'work.md': '- [ ] First [start::2026-11-03]', 'broken.md': '- [ ] Hidden'
@@ -246,7 +267,20 @@ test('plain load preserves readable documents without publishing partial-load er
   const view = await operations.load('active');
 
   assert.equal(view.ungroupedItems[0].text, 'First');
-  assert.deepEqual(events, []);
+  assert.deepEqual(events, [{
+    type: 'error',
+    payload: { code: 'TASK_DOCUMENT_LOAD_FAILED', documentNames: ['broken.md'] }
+  }]);
+
+  events.length = 0;
+  t.mock.method(repository, 'readAll', async () => {
+    throw Object.assign(new Error('missing tasks dir'), { code: 'ENOENT' });
+  });
+  assert.deepEqual(await operations.load('active'), emptyView());
+  assert.deepEqual(events, [{
+    type: 'error',
+    payload: { code: 'REMINDER_LOAD_FAILED', documentNames: undefined }
+  }]);
 });
 
 test('toggle partial readback errors omit document names from the existing event', async (t) => {
@@ -263,13 +297,16 @@ test('toggle partial readback errors omit document names from the existing event
   }]);
 });
 
-test('plain load failure returns an empty view without publishing an operation event', async (t) => {
+test('plain load failure returns an empty view and publishes REMINDER_LOAD_FAILED', async (t) => {
   t.mock.method(console, 'error', () => {});
   const { operations, repository, events } = await createFixture(t);
   t.mock.method(repository, 'readAll', async () => { throw new Error('directory unavailable'); });
 
   assert.deepEqual(await operations.load('active'), emptyView());
-  assert.deepEqual(events, []);
+  assert.deepEqual(events, [{
+    type: 'error',
+    payload: { code: 'REMINDER_LOAD_FAILED', documentNames: undefined }
+  }]);
 });
 
 test('Reload refreshes Task Document names before publishing success and returning', async (t) => {

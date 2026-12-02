@@ -270,7 +270,7 @@ test('keeps a displayed schedule anchor clickable for a Task without a Task Note
 test('opens a Task Note dialog without changing its Task', async () => {
   await selectView('Upcoming');
   const marker = window.getByRole('button', { name: 'View note for Upcoming item' });
-  const sourceBeforeOpening = await fs.readFile(path.join(dataDirectory, 'reminders.md'), 'utf8');
+  const sourceBeforeOpening = await fs.readFile(path.join(dataDirectory, 'tasks', 'reminders.md'), 'utf8');
   await expect(window.getByRole('dialog')).toHaveCount(0);
 
   await marker.click();
@@ -282,7 +282,7 @@ test('opens a Task Note dialog without changing its Task', async () => {
   await expect(dialog).toContainText('- [ ] Checklist-looking text remains plain.');
   await expect(dialog.locator('input')).toHaveCount(0);
   await expect(window.getByLabel('Toggle Upcoming item')).not.toBeChecked();
-  assert.equal(await fs.readFile(path.join(dataDirectory, 'reminders.md'), 'utf8'), sourceBeforeOpening);
+  assert.equal(await fs.readFile(path.join(dataDirectory, 'tasks', 'reminders.md'), 'utf8'), sourceBeforeOpening);
 
   await dialog.getByRole('button', { name: 'Close task note' }).click();
   await expect(dialog).toHaveCount(0);
@@ -361,7 +361,7 @@ test('projects a Main Task Note marker in every view with a visible Sub-task', a
 });
 
 test('ignores an empty Task Note candidate on Reload reminders', async () => {
-  await fs.appendFile(path.join(dataDirectory, 'reminders.md'), [
+  await fs.appendFile(path.join(dataDirectory, 'tasks', 'reminders.md'), [
     '',
     '- [ ] Malformed Task Note [start::2099-01-04]',
     '[note]',
@@ -400,9 +400,9 @@ test('preserves a Task Note block when closing its host', async () => {
   await selectView('Upcoming');
   await window.getByLabel('Toggle Upcoming item').check();
 
-  await expect.poll(async () => fs.readFile(path.join(dataDirectory, 'reminders.md'), 'utf8'))
+  await expect.poll(async () => fs.readFile(path.join(dataDirectory, 'tasks', 'reminders.md'), 'utf8'))
     .toContain('- [x] Upcoming item [start::2099-01-01]');
-  assert.ok((await fs.readFile(path.join(dataDirectory, 'reminders.md'), 'utf8')).includes(noteBlock));
+  assert.ok((await fs.readFile(path.join(dataDirectory, 'tasks', 'reminders.md'), 'utf8')).includes(noteBlock));
 });
 
 test('preserves link URLs when completing an Inbox Task and Sub-task', async () => {
@@ -456,7 +456,7 @@ test('toggles a Sub-task alone and retains its Main Task context', async () => {
   await window.getByLabel('Toggle Ready child').check();
   await expect(window.getByText('Ready child', { exact: true })).toHaveCount(0);
   await expect(window.getByText('Project', { exact: true })).toHaveCount(0);
-  await expect.poll(async () => fs.readFile(path.join(dataDirectory, 'reminders.md'), 'utf8'))
+  await expect.poll(async () => fs.readFile(path.join(dataDirectory, 'tasks', 'reminders.md'), 'utf8'))
     .toMatch(/    - \[x\] Ready child \[start::2000-01-01\] \[completion::\d{4}-\d{2}-\d{2}\]/);
   await selectView('Completed');
   await expect(window.getByText('Project', { exact: true })).toBeVisible();
@@ -580,7 +580,8 @@ async function reloadSettings() {
 }
 
 async function writeFixtureData(directory) {
-  await fs.writeFile(path.join(directory, 'reminders.md'), [
+  await fs.mkdir(path.join(directory, 'tasks'));
+  await fs.writeFile(path.join(directory, 'tasks', 'reminders.md'), [
     '## Work',
     '- [ ] Active item [start::2000-01-01]',
     '- [ ] Recurring active [start::2000-01-01] [repeat::week]',
@@ -616,8 +617,6 @@ async function writeFixtureData(directory) {
     '    - [ ] Open child',
     ''
   ].join('\n'));
-  await fs.mkdir(path.join(directory, 'tasks'));
-  await fs.link(path.join(directory, 'reminders.md'), path.join(directory, 'tasks', 'reminders.md'));
   await fs.writeFile(path.join(directory, 'settings.json'), `${JSON.stringify({
     emptyState: {
       activeTitle: 'All done',

@@ -133,6 +133,15 @@ export function createFakeBackend({ scenario = 'normal', latency = 0, onHostComm
       }
     },
     settings: {
+      async get() {
+        await wait();
+        if (scenario === 'settings-error') {
+          emit('operationError', { code: 'SETTINGS_RELOAD_FAILED' });
+        } else if (partialErrorPending) {
+          partialErrorPending = false;
+          emit('operationError', partialError());
+        }
+      },
       async reload() {
         await wait();
         emit('settingsChanged');
@@ -231,7 +240,17 @@ function validateGrouping(grouping) {
 }
 
 function validateDocumentName(name) {
-  if (typeof name !== 'string' || !/^[^/\\\u0000]+\.md$/i.test(name)) {
+  if (globalThis.desktopReminderTaskDocumentName) {
+    globalThis.desktopReminderTaskDocumentName.assertValidTaskDocumentName(name, 'Invalid Task Document name.');
+    return;
+  }
+  if (typeof name !== 'string'
+    || name.length <= 3
+    || name === '.'
+    || name === '..'
+    || /[\\/:]/.test(name)
+    || /[\u0000-\u001f]/.test(name)
+    || !name.toLowerCase().endsWith('.md')) {
     throw new TypeError('Invalid Task Document name.');
   }
 }

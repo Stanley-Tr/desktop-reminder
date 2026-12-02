@@ -1,5 +1,8 @@
+const { pathToFileURL } = require('node:url');
 const { BrowserWindow, screen } = require('electron');
 const { createDefaultBounds, resolveWindowBounds } = require('../domain/window-bounds');
+
+const BOUNDS_SAVE_DEBOUNCE_MS = 300;
 
 class WindowManager {
   constructor({
@@ -17,10 +20,12 @@ class WindowManager {
     this.shouldAllowClose = shouldAllowClose;
     this.onCloseRequested = onCloseRequested;
     this.window = null;
+    this.saveBoundsTimer = null;
   }
 
   async create() {
     const bounds = await this.loadBounds();
+    const allowedOriginUrl = pathToFileURL(this.htmlPath).href;
 
     this.window = new BrowserWindow({
       ...bounds,
@@ -41,6 +46,8 @@ class WindowManager {
 
     this.window.setAlwaysOnTop(false);
     this.window.once('ready-to-show', () => this.window.show());
+    this.window.on('moved', () => this.scheduleSaveBounds());
+    this.window.on('resized', () => this.scheduleSaveBounds());
     this.window.on('close', (event) => {
       if (this.shouldAllowClose()) {
         return;
@@ -50,7 +57,14 @@ class WindowManager {
       this.onCloseRequested();
     });
     this.window.on('closed', () => {
+      this.clearScheduledSaveBounds();
       this.window = null;
+    });
+    this.window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    this.window.webContents.on('will-navigate', (event, targetUrl) => {
+      if (!isAllowedRendererUrl(targetUrl, allowedOriginUrl)) {
+        event.preventDefault();
+      }
     });
     this.window.webContents.on('console-message', (details) => {
       if (details.level >= 3) {
@@ -63,6 +77,21 @@ class WindowManager {
     await this.window.loadFile(this.htmlPath);
 
     return this.window;
+  }
+
+  scheduleSaveBounds() {
+    this.clearScheduledSaveBounds();
+    this.saveBoundsTimer = setTimeout(() => {
+      this.saveBoundsTimer = null;
+      void this.saveBounds();
+    }, BOUNDS_SAVE_DEBOUNCE_MS);
+  }
+
+  clearScheduledSaveBounds() {
+    if (this.saveBoundsTimer) {
+      clearTimeout(this.saveBoundsTimer);
+      this.saveBoundsTimer = null;
+    }
   }
 
   ensureVisible() {
@@ -80,6 +109,7 @@ class WindowManager {
   }
 
   async saveBounds() {
+    this.clearScheduledSaveBounds();
     if (!this.window || this.window.isDestroyed()) {
       return;
     }
@@ -111,6 +141,11 @@ class WindowManager {
       return defaultBounds;
     }
   }
+}
+
+function isAllowedRendererUrl(targetUrl, allowedOriginUrl) {
+  const normalized = String(targetUrl || '').split('?')[0].split('#')[0];
+  return normalized === allowedOriginUrl;
 }
 
 module.exports = { WindowManager };

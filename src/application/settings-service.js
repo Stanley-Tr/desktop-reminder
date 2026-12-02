@@ -9,6 +9,9 @@ class SettingsService {
     try {
       return mergeSettings(await this.settingsStore.read());
     } catch (error) {
+      if (error?.code === 'ENOENT') {
+        return createDefaultSettings();
+      }
       console.error('Unable to load settings.', error);
       const settings = createDefaultSettings();
       Object.defineProperty(settings, 'operationErrorCode', {

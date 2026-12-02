@@ -10,6 +10,7 @@ contextBridge.exposeInMainWorld('desktopReminder', {
     changeView: (view) => ipcRenderer.invoke('reminders:change-view', view)
   },
   settings: {
+    get: () => ipcRenderer.invoke('settings:get'),
     reload: () => ipcRenderer.invoke('settings:reload')
   },
   app: {

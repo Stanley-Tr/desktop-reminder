@@ -49,6 +49,7 @@ function createOrderingIpcHandlers(harness) {
   }
 
   return {
+    'settings:get': () => harness.settings,
     'settings:reload': () => harness.holdSettings ? pending('settings', {}) : harness.settings,
     'reminders:load': (_event, view, completedGrouping) => harness.holdLoads
       ? pending('load', { view, completedGrouping })

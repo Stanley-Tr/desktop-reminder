@@ -74,7 +74,7 @@ export type Unsubscribe = () => void;
  */
 export interface DesktopReminderBackend {
   readonly reminders: {
-    /** Defaults grouping to date. Read failures may reject, but load never emits operation errors. */
+    /** Defaults grouping to date. Recoverable read failures may emit operation error; transport failures may reject. */
     readonly load: (view: View, grouping?: CompletedGrouping) => Promise<ReminderView>;
     /**
      * Reloads the host-selected view. Publishes reminders changed on success;
@@ -92,6 +92,8 @@ export interface DesktopReminderBackend {
     readonly changeView: (view: View) => Promise<View>;
   };
   readonly settings: {
+    /** Reads the currently loaded settings without re-reading disk or broadcasting settings changed. */
+    readonly get: () => Promise<void>;
     /** Publishes settings changed; recoverable errors may also publish operation error. Returns void. */
     readonly reload: () => Promise<void>;
   };

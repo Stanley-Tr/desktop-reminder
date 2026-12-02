@@ -99,7 +99,7 @@ export function createTaskViewState({
     return load();
   }
 
-  function showOperationError(payload) {
+  function showOperationError(payload, { reload = true } = {}) {
     operationErrorReference = isReminderReference(payload?.reference) ? {
       taskDocumentName: payload.reference.taskDocumentName,
       lineNumber: payload.reference.lineNumber,
@@ -111,7 +111,7 @@ export function createTaskViewState({
         ? payload.documentNames.filter((name) => typeof name === 'string')
         : []
     });
-    return load();
+    return reload ? load() : Promise.resolve();
   }
 
   function dismissOperationError() {

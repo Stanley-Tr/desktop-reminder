@@ -1,11 +1,14 @@
 const fs = require('node:fs/promises');
 const { spawn } = require('node:child_process');
 const path = require('node:path');
+const { assertValidTaskDocumentName } = require('../shared/task-document-name');
 
 class ExternalEditor {
-  constructor({ command, taskDocumentsPath }) {
+  constructor({ command, taskDocumentsPath, fsApi = fs, spawnProcess = spawn }) {
     this.command = command;
     this.taskDocumentsPath = taskDocumentsPath;
+    this.fsApi = fsApi;
+    this.spawnProcess = spawnProcess;
   }
 
   setCommand(command) {
@@ -13,19 +16,16 @@ class ExternalEditor {
   }
 
   async open(taskDocumentName) {
-    if (typeof taskDocumentName !== 'string'
-      || path.basename(taskDocumentName) !== taskDocumentName
-      || path.extname(taskDocumentName).toLowerCase() !== '.md') {
-      throw new TypeError('Task Document name must be a direct Markdown file name.');
-    }
+    assertValidTaskDocumentName(taskDocumentName);
 
-    await fs.access(this.command);
+    await assertRegularFile(this.fsApi, this.command, 'Configured editor command must point to an existing file.');
     const taskDocumentPath = path.join(this.taskDocumentsPath, taskDocumentName);
-    await fs.access(taskDocumentPath);
+    await assertRegularFile(this.fsApi, taskDocumentPath, 'Task Document must be an existing file.');
 
     await new Promise((resolve, reject) => {
-      const child = spawn(this.command, [taskDocumentPath], {
+      const child = this.spawnProcess(this.command, [taskDocumentPath], {
         detached: true,
+        shell: false,
         stdio: 'ignore',
         windowsHide: true
       });
@@ -36,6 +36,13 @@ class ExternalEditor {
         resolve();
       });
     });
+  }
+}
+
+async function assertRegularFile(fsApi, filePath, message) {
+  const stats = await fsApi.stat(filePath);
+  if (!stats.isFile()) {
+    throw new Error(message);
   }
 }
 

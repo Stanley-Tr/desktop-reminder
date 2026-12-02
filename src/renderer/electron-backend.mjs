@@ -20,6 +20,10 @@ export function createElectronBackend(bridge, onPreferencesChanged) {
     reminders: bridge.reminders,
     app: bridge.app,
     settings: {
+      async get() {
+        const settings = await bridge.settings.get();
+        onPreferencesChanged(createFrontendPreferences(settings));
+      },
       async reload() {
         const settings = await bridge.settings.reload();
         onPreferencesChanged(createFrontendPreferences(settings));
