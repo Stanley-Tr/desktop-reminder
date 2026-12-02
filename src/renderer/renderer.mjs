@@ -118,7 +118,10 @@ export function mountDesktopReminder({ backend, preferences, root = document }) 
       openMenu(taskDocumentMenu, editButton);
     } catch (error) {
       console.error('Unable to list Task Documents.', error);
-      presentOperationError({ code: 'TASK_DOCUMENT_LIST_FAILED', documentNames: [] });
+      void taskViewState.showOperationError(
+        { code: 'TASK_DOCUMENT_LIST_FAILED', documentNames: [] },
+        { reload: false }
+      );
     } finally {
       editButton.disabled = false;
     }
@@ -244,7 +247,7 @@ export function mountDesktopReminder({ backend, preferences, root = document }) 
 
   async function initialize() {
     try {
-      await reminderApi.settings.reload();
+      await reminderApi.settings.get();
       applySettings(preferences.current);
     } catch (error) {
       presentRequestFailure();
@@ -265,7 +268,12 @@ export function mountDesktopReminder({ backend, preferences, root = document }) 
 
     externalLinksEnabled = available;
     if (!available) {
-      presentOperationError({ code: 'EXTERNAL_LINK_OPEN_FAILED', documentNames: [] });
+      if (activeOperationErrorCode !== 'SETTINGS_RELOAD_FAILED') {
+        void taskViewState.showOperationError(
+          { code: 'EXTERNAL_LINK_OPEN_FAILED', documentNames: [] },
+          { reload: false }
+        );
+      }
     } else if (activeOperationErrorCode === 'EXTERNAL_LINK_OPEN_FAILED') {
       taskViewState.dismissOperationError();
     }
@@ -413,9 +421,10 @@ export function mountDesktopReminder({ backend, preferences, root = document }) 
     text.className = 'reminder-item-text';
 
     if (isMainTask) {
-      text.append(createTaskText(item.text).element);
+      const mainTaskText = createTaskText(item.text);
+      text.append(mainTaskText.element);
       if (hasTaskNote(item)) {
-        text.append(createTaskNoteTrigger(item));
+        text.append(createTaskNoteTrigger(item, mainTaskText.visibleText));
       }
       container.append(text);
       return container;
@@ -441,7 +450,7 @@ export function mountDesktopReminder({ backend, preferences, root = document }) 
 
     text.append(taskText.element);
     if (hasTaskNote(item)) {
-      text.append(createTaskNoteTrigger(item));
+      text.append(createTaskNoteTrigger(item, taskText.visibleText));
     }
 
     const date = item.displayDate || item.scheduleAnchor;
@@ -481,6 +490,10 @@ export function mountDesktopReminder({ backend, preferences, root = document }) 
         if (!externalLinksEnabled) {
           anchor.tabIndex = -1;
         }
+        anchor.addEventListener('auxclick', (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+        });
         anchor.addEventListener('click', (event) => {
           event.preventDefault();
           event.stopPropagation();
@@ -490,8 +503,10 @@ export function mountDesktopReminder({ backend, preferences, root = document }) 
           void reminderApi.app.openExternalLink(link.url).catch((error) => {
             console.error('Unable to request external link opening.', error);
             externalLinksEnabled = false;
-            presentOperationError({ code: 'EXTERNAL_LINK_OPEN_FAILED', documentNames: [] });
-            void runCommand('Unable to refresh reminders after link failure.', () => taskViewState.load());
+            void runCommand(
+              'Unable to refresh reminders after link failure.',
+              () => taskViewState.showOperationError({ code: 'EXTERNAL_LINK_OPEN_FAILED', documentNames: [] })
+            );
           });
         });
         fragment.append(anchor);
@@ -533,12 +548,12 @@ export function mountDesktopReminder({ backend, preferences, root = document }) 
       && item.note.paragraphs.every((paragraph) => typeof paragraph === 'string');
   }
 
-  function createTaskNoteTrigger(item) {
+  function createTaskNoteTrigger(item, visibleText = item.text) {
     const trigger = document.createElement('button');
     trigger.className = 'task-note-trigger';
     trigger.type = 'button';
     trigger.title = 'View task note';
-    trigger.setAttribute('aria-label', `View note for ${item.text}`);
+    trigger.setAttribute('aria-label', `View note for ${visibleText}`);
     trigger.addEventListener('click', (event) => {
       event.preventDefault();
       event.stopPropagation();
@@ -746,7 +761,10 @@ export function mountDesktopReminder({ backend, preferences, root = document }) 
     content.inert = true;
     requestStatus.hidden = false;
     requestStatus.textContent = '更新失败，当前内容未确认。请 Reload。';
-    presentOperationError({ code: 'FRONTEND_REQUEST_FAILED', documentNames: [] });
+    void taskViewState.showOperationError(
+      { code: 'FRONTEND_REQUEST_FAILED', documentNames: [] },
+      { reload: false }
+    );
   }
 
   async function runCommand(message, command, onFailure = reportRequestFailure) {

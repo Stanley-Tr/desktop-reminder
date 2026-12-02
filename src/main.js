@@ -5,6 +5,7 @@ const { SettingsService } = require('./application/settings-service');
 const { ExternalEditor } = require('./infrastructure/external-editor');
 const { ExternalLinkOpener } = require('./infrastructure/external-link-opener');
 const { isValidHttpUrl } = require('./shared/simple-markdown-links');
+const { isValidTaskDocumentName, assertValidTaskDocumentName } = require('./shared/task-document-name');
 const { ChinaWorkdayScheduleRepository } = require('./infrastructure/china-workday-schedule-repository');
 const { TaskDocumentRepository } = require('./infrastructure/task-document-repository');
 const { TaskOperations } = require('./infrastructure/task-operations');
@@ -23,11 +24,14 @@ if (!hasSingleInstanceLock) {
   app.quit();
 } else {
   let isQuitting = false;
+  let hasFlushedBoundsOnQuit = false;
+  let isFlushingQuit = false;
   let trayManager;
   let windowManager;
   let reminderService;
   let taskOperations;
   let settingsService;
+  let currentSettings;
   let externalEditor;
   let externalLinkOpener;
   let currentView = 'active';
@@ -42,6 +46,7 @@ if (!hasSingleInstanceLock) {
 
     isQuitting = true;
     await windowManager?.saveBounds();
+    hasFlushedBoundsOnQuit = true;
     trayManager?.destroy();
     app.quit();
   }
@@ -66,12 +71,12 @@ if (!hasSingleInstanceLock) {
       new JsonStore(path.join(dataDirectory, 'settings.json'))
     );
     const stateStore = new JsonStore(path.join(dataDirectory, 'state.json'));
-    const settings = await settingsService.load();
+    currentSettings = await settingsService.load();
     externalEditor = new ExternalEditor({
-      command: settings.editor.command,
+      command: currentSettings.editor.command,
       taskDocumentsPath
     });
-    externalLinkOpener = new ExternalLinkOpener({ command: settings.browser.command });
+    externalLinkOpener = new ExternalLinkOpener({ command: currentSettings.browser.command });
 
     trayManager = new TrayManager({
       iconPath: path.join(__dirname, '..', 'assets', 'tray-icon.png'),
@@ -88,23 +93,43 @@ if (!hasSingleInstanceLock) {
     windowManager = new WindowManager({
       htmlPath: path.join(__dirname, 'renderer', 'index.html'),
       preloadPath: path.join(__dirname, 'preload.js'),
-      settings,
+      settings: currentSettings,
       stateStore,
       shouldAllowClose: () => isQuitting,
       onCloseRequested: exitApplication
     });
     registerIpcHandlers();
     await windowManager.create();
-    registerShowShortcut(settings.shortcut.show);
+    registerShowShortcut(currentSettings.shortcut.show);
   }).catch((error) => {
     console.error('Unable to initialize Desktop Reminder.', error);
   });
 
   app.on('window-all-closed', exitApplication);
-  app.on('before-quit', () => {
+  app.on('before-quit', (event) => {
+    if (!hasFlushedBoundsOnQuit && windowManager?.window && !windowManager.window.isDestroyed()) {
+      event.preventDefault();
+      if (isFlushingQuit) {
+        return;
+      }
+      isFlushingQuit = true;
+      isQuitting = true;
+      Promise.resolve(windowManager.saveBounds()).finally(() => {
+        hasFlushedBoundsOnQuit = true;
+        if (showShortcut) {
+          globalShortcut.unregister(showShortcut);
+          showShortcut = null;
+        }
+        trayManager?.destroy();
+        app.quit();
+      });
+      return;
+    }
+
     isQuitting = true;
     if (showShortcut) {
       globalShortcut.unregister(showShortcut);
+      showShortcut = null;
     }
     trayManager?.destroy();
   });
@@ -128,6 +153,7 @@ if (!hasSingleInstanceLock) {
     ipcMain.handle('reminders:reload', (_event, completedGrouping) => (
       reloadReminders(validateCompletedGrouping(completedGrouping))
     ));
+    ipcMain.handle('settings:get', getSettings);
     ipcMain.handle('settings:reload', reloadSettings);
     ipcMain.handle('app:open-context-menu', () => {
       trayManager.showWindowContextMenu(windowManager.window);
@@ -186,17 +212,27 @@ if (!hasSingleInstanceLock) {
     }
   }
 
-  async function reloadSettings() {
-    const settings = await settingsService.load();
-    externalEditor.setCommand(settings.editor.command);
-    externalLinkOpener.setCommand(settings.browser.command);
-    windowManager.applySettings(settings);
-    registerShowShortcut(settings.shortcut.show);
-    windowManager.window?.webContents.send('settings:changed', settings);
-    if (settings.operationErrorCode) {
-      sendOperationError({ code: settings.operationErrorCode });
+  async function getSettings() {
+    if (!currentSettings) {
+      currentSettings = await settingsService.load();
     }
-    return settings;
+    if (currentSettings.operationErrorCode) {
+      sendOperationError({ code: currentSettings.operationErrorCode });
+    }
+    return currentSettings;
+  }
+
+  async function reloadSettings() {
+    currentSettings = await settingsService.load();
+    externalEditor.setCommand(currentSettings.editor.command);
+    externalLinkOpener.setCommand(currentSettings.browser.command);
+    windowManager.applySettings(currentSettings);
+    registerShowShortcut(currentSettings.shortcut.show);
+    windowManager.window?.webContents.send('settings:changed', currentSettings);
+    if (currentSettings.operationErrorCode) {
+      sendOperationError({ code: currentSettings.operationErrorCode });
+    }
+    return currentSettings;
   }
 
   function sendOperationError(operationError) {
@@ -259,13 +295,7 @@ function validateCompletedGrouping(grouping) {
 }
 
 function validateTaskDocumentName(name) {
-  if (typeof name !== 'string'
-    || path.extname(name).toLowerCase() !== '.md'
-    || path.basename(name) !== name) {
-    throw new TypeError('Invalid Task Document name.');
-  }
-
-  return name;
+  return assertValidTaskDocumentName(name, 'Invalid Task Document name.');
 }
 
 function validateExternalUrl(url) {
@@ -277,9 +307,7 @@ function validateExternalUrl(url) {
 
 function validateReminderReference(reference) {
   if (!reference
-    || typeof reference.taskDocumentName !== 'string'
-    || path.extname(reference.taskDocumentName).toLowerCase() !== '.md'
-    || path.basename(reference.taskDocumentName) !== reference.taskDocumentName
+    || !isValidTaskDocumentName(reference.taskDocumentName)
     || !Number.isInteger(reference.lineNumber)
     || reference.lineNumber < 1
     || typeof reference.expectedCompleted !== 'boolean') {

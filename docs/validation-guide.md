@@ -71,9 +71,9 @@
 | 可见性与快捷键 | 最小化或使卡片隐藏后按配置的显示快捷键。卡片恢复、显示并获得焦点；已可见时不改变状态。普通应用可覆盖卡片。 |
 | `Win+D` 限制 | 按 `Win+D` 并记录实际可见性。当前产品接受 Windows 可能隐藏卡片；必须验证全局快捷键能够恢复它，而不是把“始终可见”作为通过条件。 |
 | Taskbar 与 `Alt+Tab` | 确认 Taskbar 没有 Desktop Reminder 按钮；记录 `Alt+Tab` 实际表现，目标是在 Windows 允许时不出现。 |
-| 卡片交互 | 拖动背景/标题/空白区域，从边缘与角落调整大小；尝试拖动 Checkbox、文字、按钮和菜单。前者可拖动/缩放，后者不拖动；文本可选择，长内容换行且无水平滚动。 |
+| 卡片交互 | 仅通过顶部 18px 的 Window Drag Handle 拖动窗口，从边缘与角落调整大小；尝试拖动背景、标题、Checkbox、文字、按钮和菜单均不应拖动窗口；文本可选择，长内容换行且无水平滚动。 |
 | Tray 与右键 | 若 Tray 可见，右键菜单与卡片原生菜单具有相同的 `View`、Reload 和 Exit 核心命令；单击 Tray 无动作且无 `Hide`/`Show`。分别隐藏、最小化和显示卡片后双击 Tray：恢复或聚焦已有卡片，不创建新窗口、不改变当前视图。卡片任何区域右键抑制浏览器菜单，右键 Checkbox 不切换。Tray 不可见时记录环境限制，不将其作为失败。 |
-| 退出 | 从卡片或 Tray 选择 `Exit`。卡片关闭、Tray 清理、进程终止，并保存窗口边界。 |
+| 退出 | 从卡片或 Tray 选择 `Exit`（或通过非菜单退出路径）。卡片关闭、Tray 清理、进程终止，并保存窗口边界。 |
 
 ## 5. 当前参考实现的命令
 
@@ -97,8 +97,7 @@ npm run check
 ```
 
 每次 clone 后运行一次 `npm run hooks:install`，将本仓库的 `core.hooksPath` 设置为
-`.githooks`，使 pre-commit 执行快速门禁。安装前检查并保留已有自定义 hooks 配置；
-本命令只修改仓库本地 Git 配置。`node --test tests\pre-commit.test.js` 会在临时 Git
+`.githooks`，使 pre-commit 执行快速门禁。该命令直接覆盖仓库本地 `core.hooksPath`（若已有自定义 hooks 配置，请先手动检查）；`node --test tests/pre-commit.test.js` 会在临时 Git
 仓库执行真实 commit，验证失败检查能阻止提交、成功检查能放行，兼容不支持
 `git hook run` 的 Git 版本，不在工作分支创建验证提交。
 Windows CI 在 push 和 pull request 上执行完整 `npm test`；本地通过不代表远端 CI
@@ -130,7 +129,7 @@ Application 契约。`tests\infrastructure.test.js` 验证 named 直接 UTF-8 �
 只运行上述 Task Document、操作与视图状态的 Node 回归：
 
 ```powershell
-node --test tests\application-services.test.js tests\infrastructure.test.js tests\task-operations.test.js tests\task-view-state.test.mjs
+node --test tests/application-services.test.js tests/infrastructure.test.js tests/task-operations.test.js tests/task-view-state.test.mjs
 ```
 
 若只需运行现有 Electron 端到端套件：
@@ -163,7 +162,7 @@ npm run preview -- --scenario=long-content
 预览使用现有 Electron，只负责显示同一个 Frontend；没有生产 preload、IPC handlers、
 Tray 或全局快捷键，也没有 HTTP server。卡片外的 Preview 选择器可切换：
 `normal`、`empty`、`long-content`、`loading`、`partial-error`、`toggle-error`、
-`load-rejection`、`reload-error`、`editor-error`、`settings-error`。
+`load-rejection`、`reload-error`、`editor-error`、`settings-error`、`links`、`link-error`、`browser-unavailable`。
 编辑、右键与退出命令只在工具栏记录，不操作文件或生产应用。
 关闭预览窗口即可退出；生产没有 bridge 时不会自行切换到 fake 数据。
 

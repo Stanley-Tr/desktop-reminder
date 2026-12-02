@@ -109,7 +109,7 @@ function createBridge() {
   const bridge = {
     reminders: backend.reminders,
     app: backend.app,
-    settings: { reload: async () => settings },
+    settings: { get: async () => settings, reload: async () => settings },
     events: {
       onRemindersChanged: backend.events.onRemindersChanged,
       onViewChanged: backend.events.onViewChanged,

@@ -141,9 +141,9 @@ interface 上协作，不再隐式兼容 unnamed 单文档接法：
 | 方法 | 使用事实 |
 | --- | --- |
 | `readAll()` | 返回 `{ documents: [{ name, markdown }], failedDocumentNames }`；目录读取失败 reject，单文档失败记录日志并隔离，保留健康文档。 |
-| `list()` | 返回直接 `.md` 常规文件名，保留现有发现顺序；空目录返回空列表，目录失败不是空目录。 |
-| `read(name)` | 从固定 `tasks` 目录读取指定文档的 UTF-8 内容；验证直接 Markdown 文件名，目标消失或读取失败交给 Application 恢复。 |
-| `write(name, markdown)` | 只写指定目标文档的 UTF-8 内容；拒绝无效路径，写入失败 reject，不保证失败前没有部分写入。 |
+| `list()` | 返回直接 `.md` 常规文件名，按确定性码点字典序排序；空目录返回空列表，目录失败不是空目录。 |
+| `read(name)` | 从固定 `tasks` 目录读取指定文档的 UTF-8 内容；通过共享校验器验证直接 Markdown 文件名，目标消失或读取失败交给 Application 恢复。 |
+| `write(name, markdown)` | 使用唯一临时文件 + `fs.rename` 原子写入指定目标文档的 UTF-8 内容（失败清理 `.tmp`，Windows `EPERM`/`EBUSY` 最多短重试 3 次）；拒绝无效路径，写入失败 reject。 |
 
 Application 根据受控引用的 `taskDocumentName` 直接调用 named 读写，不猜测参数形状；
 先读取当前文档，再让纯 Domain 验证行号与预期 checkbox 状态、变换、写回，
@@ -152,19 +152,20 @@ Main Task context 不成为可操作引用。部分结果、失败名称和错�
 
 `listTaskDocuments()` 直接委托 `list()`，不把缺失方法或目录失败伪装为空列表。
 main 的 Tray 列表读取继续记录诊断并按原有方式恢复；Card 的列表失败继续向调用方传播。
-main、Repository 与外部编辑器仍各自验证其入口，不将 Node 路径规则放进纯 Domain。
+main、`TaskDocumentRepository`、`ExternalEditor` 与 `fake-backend.mjs` 统一复用共享模块
+`src/shared/task-document-name.js` 校验跨平台直接 `.md` 文件名（拦截 `/`、`\`、`:` 与控制字符），不将 Node 路径规则放进纯 Domain。
+简单 Markdown 链接识别由共享模块 `src/shared/simple-markdown-links.js` 提供，外链可用性检查与打开由 `ExternalLinkOpener`（`app:check-external-link-availability`、`app:open-external-link` IPC）负责。
 
 `FileReminderRepository` 的固定单文件读写实现与有效测试保留，但生产不组合它，
 ReminderService 也不再把它当作隐式 adapter；这不是用户文件删除、创建或迁移。
-`tasks` 仍是唯一 Task 来源，不增加旧路径 fallback、排序、缓存、锁、watcher 或保存语义。
-本次只收紧既有 seam，使生产与测试学习同一种 interface，不新增转发 module 或通用框架。
+`tasks` 仍是唯一 Task 来源，不增加旧路径 fallback、缓存或文件 watcher。
 
 ### Task 操作结果与发布协调
 
 Application 的 `ReminderService.load/toggle/reload` 返回显式内部结果：
 
 ```text
-{ view: { groups, ungroupedItems }, error: null | { code, reference?, documentNames? } }
+{ view: { groups, ungroupedItems }, error: null | { code, causeCode?, reference?, documentNames? } }
 ```
 
 view 不附带非枚举操作错误属性。操作失败时，以实际恢复读取的 view 配合操作错误返回；
@@ -172,20 +173,21 @@ view 不附带非枚举操作错误属性。操作失败时，以实际恢复读
 成功写入但重读失败仍是失败结果，不附带原操作 Target。
 Reload 的工作日错误优先于文档读取错误，同时保留失败文档名称。
 详细异常仍在 Domain/Application/Repository 原有诊断位置记录，不进入结果字段。
-既有 `error.code || fallback` 规则不变，未收录 code 使用 Renderer 的通用文案。
+非目录内的底层 Node 错误码（如 `ENOENT`、`EACCES`、`EBUSY`）统一映射为应用错误目录码（如 `REMINDER_TOGGLE_FAILED`、`WORKDAY_SCHEDULE_INVALID`），原始码仅保留在内部 `causeCode`。
 
 `TaskOperations` 位于 Application 与 host 入口之间的共享 seam，提供
 `load(view, completedGrouping)`、`toggle(view, reference, completedGrouping)` 和
 `reload(view, completedGrouping)`，分组默认 `'date'`。输入由 main 权限侧校验，
 三方法向调用方返回纯 view，而不是上述内部 envelope。
+`toggle` 通过内部串行队列保护完整的 `read -> transform -> write` 临界区，避免同一 Task Document 并发切换丢失更新。
 module 接收已有 `ReminderService`、成功/错误通知和 Tray 文档菜单刷新回调；
 不导入 Electron/DOM，也不复制 Markdown、文件或工作日规则。
 
 | 请求结果 | 发布与返回的程序次序 |
 | --- | --- |
-| load | 返回实际 view；即使内部结果有 error，也不发布操作事件。 |
+| load | 若内部结果有 `error`（如 `tasks/` 缺失或部分文档失败），发布 `operation:error` 再返回实际 view；成功时直接返回 view。 |
 | toggle 成功 | 返回实际 view；不发布 changed，不清除既有 Banner/Target。 |
-| toggle 失败 | 以既有 code/reference 发布 `operation:error`，再返回实际 view；不增加文档名称。 |
+| toggle 失败 | 以映射后的目录 code/reference 发布 `operation:error`，再返回实际 view；不增加文档名称。 |
 | Reload 成功 | 完成 Application 与 Tray 文档菜单刷新，发布 `reminders:changed`，再返回 view。 |
 | Reload 失败 | 完成 Application 与 Tray 文档菜单刷新，以 code/documentNames 发布错误，再返回 view。 |
 
@@ -208,7 +210,7 @@ factory。它接收现有有限 `reminders` interface 和三个同步呈现回�
 
 interface 只提供八个现有意图：
 `load()`、`toggle(reference)`、`reload()`、`changeView(view)`、
-`changeCompletedGrouping(grouping)`、`showOperationError(payload)`、
+`changeCompletedGrouping(grouping)`、`showOperationError(payload, options?)`、
 `remindersChanged()`、`dismissOperationError()`。
 factory 同步呈现默认 Active/By date；选择操作先呈现选择，再 load。
 `changeView` 消费 main 已确认的 `view:changed`，不代替向 main 发出选择请求。
@@ -226,8 +228,8 @@ load/toggle 捕获各自版本，Reload 捕获但不推进版本；旧请求 rej
 过时 toggle 的恢复 load 若失败，由该 load 独立判定呈现权，避免重复通知。
 请求计数始终在 finally 结束，不以错误通知代替繁忙状态收尾。
 
-错误事件先更新 Banner/Target，再 load；成功 reminders changed 先清 Banner/Target，
-再 load。成功 toggle 不清错误。settings/外部编辑器错误使用同一 Banner，
+错误事件先更新 Banner/Target，再 load（Renderer 本地非 Task 错误通过 `{ reload: false }` 更新 Banner 并清除内存 Target）；成功 reminders changed 先清 Banner/Target，
+再 load。成功 toggle 不清错误。settings/外部编辑器/外链错误使用同一 Banner，且外链可用性检查不会覆盖已显示的 `SETTINGS_RELOAD_FAILED`。
 module 保留原有 Renderer code fallback、文档名过滤和引用形状规则，不代替 main 的
 权限校验或 Application 的错误优先级。中文 catalog、文案和 Target 的三字段 DOM
 匹配属于 Renderer 呈现 adapter。
@@ -238,17 +240,16 @@ module 保留原有 Renderer code fallback、文档名过滤和引用形状规�
 仍属于 DOM adapter。请求发起或拒旧不关闭 Task Note；实际 render 前关闭阅读框，
 不恢复即将重建的 trigger 焦点。用户主动关闭仍在 trigger 连接时恢复焦点。
 
-四类语义事件继续由 Renderer 注册一次。settings changed、初始化和 Reload settings
-的 invoke 路径均保留原有 applySettings 后 load，不去重事件/invoke。
-`index.html` 以原生 ESM 加载 `bootstrap.mjs`，入口注入 adapter 和外观配置；
+四类语义事件继续由 Renderer 注册一次。Renderer 初始化调用只读 `settings:get` 读取主进程启动时已加载的设置（不二次读盘、不重绑快捷键、不广播 `settings:changed`）；显式 Reload settings 走 `settings:reload` 并广播 `settings:changed`。
+`index.html` 声明严格 CSP 并以原生 ESM 加载 `bootstrap.mjs`，入口注入 adapter 和外观配置；
 `renderer.mjs` import 同一 state module 与 Frontend 中文 catalog；
 Node interface 测试直接 import 该 module，不增加构建工具、依赖或生产测试入口。
 这使选择捕获、请求拒旧和错误恢复的知识集中到同一个 seam，而不搬走全部 DOM 状态。
 
 ### Frontend / Backend seam 与独立开发
 
-`backend-contract.d.ts` 定义 `DesktopReminderBackend`：现有 `reminders`、`settings`、
-`app` 与四类事件组成一个有限的语义 interface。保留四视图、Completed 分组、
+`backend-contract.d.ts` 定义 `DesktopReminderBackend`：现有 `reminders`、`settings`（含 `get` 与 `reload`）、
+`app`（含外链可用性检查与打开）与四类事件组成一个有限的语义 interface。保留四视图、Completed 分组、
 `taskDocumentName + lineNumber + expectedCompleted` 引用、只读 Note 和已生成的有序投影。
 不增加稳定 ID、样式、文件路径、编辑器命令、通用 invoke 或业务规则。
 事件发布与请求回复的传输到达次序可能不同；Frontend 仍处理两种次序和旧结果。

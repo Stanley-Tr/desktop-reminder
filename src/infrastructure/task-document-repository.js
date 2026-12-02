@@ -1,9 +1,12 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
+const { assertValidTaskDocumentName } = require('../shared/task-document-name');
+const { atomicWriteFile } = require('./atomic-write');
 
 class TaskDocumentRepository {
-  constructor(directoryPath) {
+  constructor(directoryPath, options = {}) {
     this.directoryPath = directoryPath;
+    this.writeOptions = options.writeOptions || {};
   }
 
   async readAll() {
@@ -24,7 +27,8 @@ class TaskDocumentRepository {
     const entries = await fs.readdir(this.directoryPath, { withFileTypes: true });
     return entries
       .filter((entry) => entry.isFile() && path.extname(entry.name).toLowerCase() === '.md')
-      .map((entry) => entry.name);
+      .map((entry) => entry.name)
+      .sort(compareCodepoint);
   }
 
   read(name) {
@@ -32,7 +36,7 @@ class TaskDocumentRepository {
   }
 
   write(name, markdown) {
-    return fs.writeFile(this.resolveDocumentPath(name), markdown, 'utf8');
+    return atomicWriteFile(this.resolveDocumentPath(name), markdown, this.writeOptions);
   }
 
   async readDocument(name) {
@@ -45,14 +49,19 @@ class TaskDocumentRepository {
   }
 
   resolveDocumentPath(name) {
-    if (typeof name !== 'string'
-      || path.basename(name) !== name
-      || path.extname(name).toLowerCase() !== '.md') {
-      throw new TypeError('Task Document name must be a direct Markdown file name.');
-    }
-
+    assertValidTaskDocumentName(name);
     return path.join(this.directoryPath, name);
   }
+}
+
+function compareCodepoint(left, right) {
+  if (left < right) {
+    return -1;
+  }
+  if (left > right) {
+    return 1;
+  }
+  return 0;
 }
 
 module.exports = { TaskDocumentRepository };

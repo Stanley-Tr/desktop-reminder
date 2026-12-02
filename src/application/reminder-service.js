@@ -8,6 +8,17 @@ const {
   validateChinaWorkdays
 } = require('../domain/markdown-reminders');
 
+const KNOWN_OPERATION_ERROR_CODES = new Set([
+  'RECURRENCE_TASK_NOT_INDEPENDENT',
+  'RECURRENCE_START_MARKER_INVALID',
+  'RECURRENCE_REPEAT_MARKER_INVALID',
+  'WORKDAY_SCHEDULE_INVALID',
+  'WORKDAY_SCHEDULE_EXHAUSTED',
+  'REMINDER_TOGGLE_FAILED',
+  'REMINDER_LOAD_FAILED',
+  'TASK_DOCUMENT_LOAD_FAILED'
+]);
+
 class ReminderService {
   constructor(reminderRepository, now = () => new Date(), workdayScheduleRepository = null) {
     this.reminderRepository = reminderRepository;
@@ -62,9 +73,15 @@ class ReminderService {
     } catch (error) {
       console.error('Unable to toggle reminder.', error);
       const result = await this.load(view, completedGrouping);
+      const mapped = resolveOperationErrorCode(error, 'REMINDER_TOGGLE_FAILED');
       return {
         view: result.view,
-        error: { ...result.error, code: error.code || 'REMINDER_TOGGLE_FAILED', reference }
+        error: {
+          ...result.error,
+          code: mapped.code,
+          ...(mapped.causeCode ? { causeCode: mapped.causeCode } : {}),
+          reference
+        }
       };
     }
 
@@ -101,7 +118,7 @@ class ReminderService {
     } catch (error) {
       console.error('Unable to load China workday schedule.', error);
       this.workdays = null;
-      this.workdayScheduleErrorCode = error.code || 'WORKDAY_SCHEDULE_INVALID';
+      this.workdayScheduleErrorCode = resolveOperationErrorCode(error, 'WORKDAY_SCHEDULE_INVALID').code;
     }
 
     return this.workdayScheduleErrorCode;
@@ -114,6 +131,14 @@ class ReminderService {
 
     return this.workdays;
   }
+}
+
+function resolveOperationErrorCode(error, fallbackCode) {
+  const rawCode = typeof error?.code === 'string' ? error.code : null;
+  if (rawCode && KNOWN_OPERATION_ERROR_CODES.has(rawCode)) {
+    return { code: rawCode };
+  }
+  return rawCode ? { code: fallbackCode, causeCode: rawCode } : { code: fallbackCode };
 }
 
 function createOperationError(code) {

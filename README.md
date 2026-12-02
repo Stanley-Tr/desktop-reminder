@@ -6,7 +6,7 @@ A lightweight Windows 11 desktop reminder card built with Electron and Vanilla J
 
 ## Status
 
-Stages 2–9 are implemented: Markdown reminders, persistence, settings/state handling, secure IPC, renderer, menus, configured external editing, recurring Tasks with Schedule Anchor display, inline operation errors, the silent launcher, and a configurable global show shortcut. On this Windows 11 / Electron 43 development environment, the Tray icon may not be visible; it is treated as a best-effort menu entry and does not block v0.1 delivery.
+Desktop Reminder supports multi-document `data/tasks/` Markdown Task Documents, four views (`Active`, `Completed`, `Upcoming`, `Inbox`), Completed date/type grouping, Task Trees, read-only Task Notes, simple inline Markdown task links opened in a configured browser, recurring Tasks with Schedule Anchor display, serialized atomic writes, strict CSP/navigation boundaries, inline operation errors, the silent launcher, and a configurable global show shortcut. On this Windows 11 / Electron 43 development environment, the Tray icon may not be visible; it is treated as a best-effort menu entry.
 
 ## Environment
 
@@ -181,7 +181,7 @@ The application reads this file but never downloads, generates, repairs, or writ
 
 ## Configuration
 
-Edit `data/settings.json` to configure:
+`data/settings.json` is optional (missing file silently uses defaults). Edit `data/settings.json` to configure:
 
 - default and minimum window size;
 - initial bottom-right position and screen margin;
@@ -190,12 +190,13 @@ Edit `data/settings.json` to configure:
 - spacing;
 - basic Checkbox appearance;
 - empty-state text;
-- the Notepad++ executable path;
+- `editor.command`, the external editor executable path (default: Notepad++);
+- `browser.command`, the browser executable path used to open simple inline `[label](https://...)` task links;
 - `shortcut.show`, the global show shortcut (default: `CommandOrControl+Alt+R`).
 
 After saving, use `Reload settings`.
 
-`data/state.json` is updated automatically and stores only the last window position and size. It can be deleted to restore defaults.
+`data/state.json` is gitignored, updated automatically on window move/resize and exit, and stores only the last window position and size. It can be deleted to restore defaults.
 
 ## Tests
 
@@ -240,7 +241,8 @@ The application intentionally does not show error message boxes. Recoverable use
 
 ## Documentation Map
 
-- `.github/copilot-instructions.md`: Copilot working agreement and Desktop Reminder-specific constraints;
+- `AGENTS.md` and `docs/agents/`: repository engineering workflow, issue tracker, and implementation rules;
+- `PRODUCT.md` and `CONTEXT.md`: product scope, principles, and domain glossary;
 - `docs/desktop-reminder-reference.md`: user-facing product reference;
 - `docs/use-desktop-reminder.md`: user-facing operating guide;
 - `docs/archive/product-spec.md`: archived first-version product specification;

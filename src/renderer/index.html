@@ -3,6 +3,7 @@
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
     <title>Desktop Reminder</title>
     <link rel="stylesheet" href="styles.css">
   </head>
@@ -40,6 +41,7 @@
       </div>
     </main>
     <script src="../shared/simple-markdown-links.js"></script>
+    <script src="../shared/task-document-name.js"></script>
     <script type="module" src="bootstrap.mjs"></script>
   </body>
 </html>

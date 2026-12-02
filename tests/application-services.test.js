@@ -206,12 +206,24 @@ test('Reload retains failed document names when a workday error takes priority',
   });
 });
 
-test('settings service returns defaults when its JSON store cannot load settings', async () => {
-  const service = new SettingsService({ read: async () => { throw new SyntaxError('bad JSON'); } });
+test('settings service returns defaults with SETTINGS_RELOAD_FAILED on invalid JSON and silent defaults on ENOENT', async () => {
+  const invalidService = new SettingsService({ read: async () => { throw new SyntaxError('bad JSON'); } });
+  const missingService = new SettingsService({
+    read: async () => { throw Object.assign(new Error('missing'), { code: 'ENOENT' }); }
+  });
   const originalError = console.error;
-  console.error = () => {};
+  let errorLogs = 0;
+  console.error = () => { errorLogs += 1; };
   try {
-    assert.deepEqual(await service.load(), JSON.parse(JSON.stringify(DEFAULT_SETTINGS)));
+    const invalidSettings = await invalidService.load();
+    assert.deepEqual(invalidSettings, JSON.parse(JSON.stringify(DEFAULT_SETTINGS)));
+    assert.equal(invalidSettings.operationErrorCode, 'SETTINGS_RELOAD_FAILED');
+    assert.equal(errorLogs, 1);
+
+    const missingSettings = await missingService.load();
+    assert.deepEqual(missingSettings, JSON.parse(JSON.stringify(DEFAULT_SETTINGS)));
+    assert.equal(missingSettings.operationErrorCode, undefined);
+    assert.equal(errorLogs, 1);
   } finally {
     console.error = originalError;
   }

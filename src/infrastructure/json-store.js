@@ -1,5 +1,6 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
+const { atomicWriteFile } = require('./atomic-write');
 
 class JsonStore {
   constructor(filePath) {
@@ -12,12 +13,10 @@ class JsonStore {
   }
 
   async write(value) {
-    const temporaryPath = `${this.filePath}.${process.pid}.tmp`;
     const content = `${JSON.stringify(value, null, 2)}\n`;
 
     await fs.mkdir(path.dirname(this.filePath), { recursive: true });
-    await fs.writeFile(temporaryPath, content, 'utf8');
-    await fs.rename(temporaryPath, this.filePath);
+    await atomicWriteFile(this.filePath, content);
   }
 }
 
