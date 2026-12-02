@@ -8,6 +8,7 @@ node_modules/
 data/tasks/
 data/settings.json
 data/state.json
+dist/
 test-results/
 playwright-report/
 skills-lock.json

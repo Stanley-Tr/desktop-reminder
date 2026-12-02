@@ -59,6 +59,20 @@ Expected result:
 - `Ctrl+Alt+R` restores the reminder card when it is hidden or minimized;
 - the Tray icon, when visible, provides its context menu; double-click restores or focuses the existing card, while single-click does nothing.
 
+## Portable Package (`.zip`)
+
+To build an unzip-and-run Windows x64 portable package locally on Windows:
+
+```powershell
+npm run dist:win
+```
+
+This creates `dist/Desktop-Reminder-<version>-win-x64.zip` (no installer). Extract it to any writable folder and run `Desktop Reminder.exe`:
+
+- User data is stored right next to `Desktop Reminder.exe` in `data/` (`data/tasks/`, `data/settings.json`, `data/state.json`, `data/china-workdays.json`), or overridden via `DESKTOP_REMINDER_DATA_DIR`.
+- On first launch with no `data/tasks/` directory, the app creates `data/tasks/` and seeds `reminders.md` and `china-workdays.json` from bundled templates without ever overwriting existing user files.
+- GitHub Actions (`.github/workflows/release.yml`) builds the portable `.zip` on Windows when triggered manually (`workflow_dispatch`) or when pushing a `v*` tag (which also publishes a GitHub Release).
+
 ## Reminder Format
 
 Task Documents in `data\tasks\` are private local data and are not committed to Git.
