@@ -1,0 +1,2066 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Desktop Reminder · 编辑窗口交互原型（PROTOTYPE）</title>
+  <style>
+    :root {
+      --bg-canvas: #0c0d10;
+      --bg-window: rgba(24, 25, 29, 0.96);
+      --bg-sidebar: rgba(20, 21, 25, 0.92);
+      --bg-panel: rgba(27, 28, 33, 0.95);
+      --bg-elevated: #23252c;
+      --bg-input: #17181d;
+      --bg-hover: rgba(255, 255, 255, 0.045);
+      --bg-selected: rgba(255, 255, 255, 0.09);
+      --border-outer: rgba(255, 255, 255, 0.13);
+      --border-hairline: rgba(255, 255, 255, 0.08);
+      --border-focus: rgba(110, 168, 254, 0.72);
+      --text-primary: #eceef2;
+      --text-secondary: #9aa0ae;
+      --text-muted: #686e7c;
+      --accent: #5e9eff;
+      --accent-soft: rgba(94, 158, 255, 0.14);
+      --success: #45c486;
+      --warn: #e5a93c;
+      --warn-soft: rgba(229, 169, 60, 0.14);
+      --danger: #f06565;
+      --danger-soft: rgba(240, 101, 101, 0.15);
+      --radius-win: 10px;
+      --radius-md: 7px;
+      --radius-sm: 5px;
+      --font-sans: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", system-ui, -apple-system, sans-serif;
+      --font-mono: "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    input, textarea, select, code, pre {
+      user-select: text;
+      font-family: inherit;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background:
+        radial-gradient(circle at 18% 12%, rgba(94, 158, 255, 0.09), transparent 40%),
+        radial-gradient(circle at 82% 88%, rgba(69, 196, 134, 0.06), transparent 45%),
+        var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      line-height: 1.45;
+      overflow: hidden;
+    }
+
+    /* Raycast Windows 铁律：交互控件不展示网页手型指针 */
+    button, [role="button"], .nav-item, .task-row, .kbd-action, .chip, .cmd-item {
+      cursor: default;
+    }
+
+    .stage {
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 18px 20px 68px;
+    }
+
+    /* 桌面主窗口壳层（Raycast Windows 2.0 质感） */
+    .app-window {
+      width: min(1160px, 100%);
+      height: min(760px, 100%);
+      background: var(--bg-window);
+      border: 1px solid var(--border-outer);
+      border-radius: var(--radius-win);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+      backdrop-filter: blur(22px);
+    }
+
+    /* 顶栏（全宽 1px 水平细线） */
+    .topbar {
+      height: 46px;
+      padding: 0 14px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      border-bottom: 1px solid var(--border-hairline);
+      flex-shrink: 0;
+    }
+
+    .win-badge {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      padding-right: 10px;
+      border-right: 1px solid var(--border-hairline);
+      white-space: nowrap;
+    }
+
+    .win-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 8px rgba(94, 158, 255, 0.6);
+    }
+
+    .search-box {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .search-input {
+      width: 100%;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: var(--text-primary);
+      font-size: 13.5px;
+    }
+
+    .search-input::placeholder {
+      color: var(--text-muted);
+    }
+
+    .top-filter {
+      background: var(--bg-input);
+      border: 1px solid var(--border-hairline);
+      color: var(--text-secondary);
+      border-radius: var(--radius-sm);
+      padding: 4px 8px;
+      font-size: 12px;
+      outline: none;
+    }
+
+    .top-btn {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border-hairline);
+      color: var(--text-secondary);
+      border-radius: var(--radius-sm);
+      padding: 4px 9px;
+      font-size: 12px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+
+    .top-btn:hover {
+      background: var(--bg-hover);
+      color: var(--text-primary);
+    }
+
+    /* 主工作区 */
+    .workspace {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      overflow: hidden;
+    }
+
+    /* 左导航栏 */
+    .sidebar {
+      width: 212px;
+      flex-shrink: 0;
+      background: var(--bg-sidebar);
+      border-right: 1px solid var(--border-hairline);
+      display: flex;
+      flex-direction: column;
+      padding: 10px 8px;
+      overflow-y: auto;
+    }
+
+    .nav-section-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+      padding: 10px 8px 4px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      letter-spacing: 0.02em;
+    }
+
+    .nav-add-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-size: 14px;
+      line-height: 1;
+      padding: 2px 5px;
+      border-radius: 4px;
+    }
+
+    .nav-add-btn:hover {
+      background: var(--bg-hover);
+      color: var(--text-primary);
+    }
+
+    .nav-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 8px;
+      border-radius: var(--radius-sm);
+      color: var(--text-secondary);
+      font-size: 12.5px;
+      margin-bottom: 1px;
+    }
+
+    .nav-item.active {
+      background: var(--bg-selected);
+      color: var(--text-primary);
+      font-weight: 500;
+    }
+
+    .nav-item-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .nav-item-name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .nav-count {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .nav-divider {
+      height: 1px;
+      background: var(--border-hairline);
+      margin: 8px 6px;
+    }
+
+    .sidebar-bottom {
+      margin-top: auto;
+      padding-top: 8px;
+      border-top: 1px solid var(--border-hairline);
+    }
+
+    /* 中栏任务列表 */
+    .list-pane {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      background: transparent;
+    }
+
+    .variant-a .list-pane {
+      flex: 0 0 43%;
+      border-right: 1px solid var(--border-hairline);
+    }
+
+    .pane-header {
+      padding: 12px 14px 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .pane-title {
+      font-size: 14.5px;
+      font-weight: 600;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .pane-subtitle {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      font-weight: 400;
+    }
+
+    /* 顶部快速新建条 */
+    .quick-add-wrap {
+      padding: 0 14px 10px;
+    }
+
+    .quick-add-box {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--bg-input);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-md);
+      padding: 7px 10px;
+    }
+
+    .quick-add-box:focus-within {
+      border-color: var(--border-focus);
+    }
+
+    .quick-add-box.invalid {
+      border-color: var(--danger);
+    }
+
+    .quick-add-input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: var(--text-primary);
+      font-size: 12.5px;
+    }
+
+    .quick-add-input::placeholder {
+      color: var(--text-muted);
+    }
+
+    .inline-err {
+      margin-top: 4px;
+      font-size: 11.5px;
+      color: var(--danger);
+    }
+
+    .task-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 4px 10px 14px;
+    }
+
+    .group-header {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+      padding: 12px 8px 4px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .group-header:first-child {
+      padding-top: 4px;
+    }
+
+    .task-row {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 7px 9px;
+      border-radius: var(--radius-md);
+      margin-bottom: 2px;
+      border: 1px solid transparent;
+    }
+
+    .task-row.selected {
+      background: var(--bg-selected);
+      border-color: rgba(255, 255, 255, 0.06);
+    }
+
+    .task-row.subtask-row {
+      padding-left: 30px;
+    }
+
+    .task-row.main-row {
+      color: var(--text-secondary);
+      font-weight: 500;
+    }
+
+    .checkbox {
+      width: 15px;
+      height: 15px;
+      border-radius: 4px;
+      border: 1.5px solid #6b7280;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      font-size: 10px;
+      color: #fff;
+      background: transparent;
+    }
+
+    .checkbox.checked {
+      background: var(--success);
+      border-color: var(--success);
+    }
+
+    .checkbox.recurring {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .main-icon {
+      width: 15px;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 12px;
+      flex-shrink: 0;
+    }
+
+    .task-title {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: var(--text-primary);
+    }
+
+    .task-title.done {
+      text-decoration: line-through;
+      color: var(--text-muted);
+    }
+
+    .task-link-inline {
+      color: var(--accent);
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    .task-meta-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .pill {
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-size: 11px;
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .pill.accent {
+      background: var(--accent-soft);
+      color: #93c0ff;
+    }
+
+    .pill.warn {
+      background: var(--warn-soft);
+      color: var(--warn);
+    }
+
+    /* 变体 A：右常驻详情编辑面板（Raycast List+Detail 60% 比例） */
+    .detail-pane {
+      flex: 1;
+      min-width: 0;
+      background: var(--bg-panel);
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+    }
+
+    .variant-b .detail-pane {
+      display: none;
+    }
+
+    .detail-empty {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-muted);
+      font-size: 12.5px;
+    }
+
+    .detail-inner {
+      padding: 16px 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .conflict-banner {
+      background: var(--warn-soft);
+      border: 1px solid rgba(229, 169, 60, 0.35);
+      border-radius: var(--radius-md);
+      padding: 9px 11px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 12px;
+      color: #f6d186;
+    }
+
+    .conflict-actions {
+      display: flex;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .btn {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border-hairline);
+      color: var(--text-primary);
+      border-radius: var(--radius-sm);
+      padding: 5px 10px;
+      font-size: 12px;
+    }
+
+    .btn.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #0b1220;
+      font-weight: 600;
+    }
+
+    .btn.danger {
+      background: var(--danger-soft);
+      border-color: rgba(240, 101, 101, 0.35);
+      color: #ff9a9a;
+    }
+
+    .btn.sm {
+      padding: 3px 8px;
+      font-size: 11.5px;
+    }
+
+    .detail-title-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+    }
+
+    .title-input {
+      flex: 1;
+      background: var(--bg-input);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-md);
+      color: var(--text-primary);
+      font-size: 14.5px;
+      font-weight: 600;
+      padding: 7px 10px;
+      outline: none;
+    }
+
+    .title-input:focus {
+      border-color: var(--border-focus);
+    }
+
+    .title-input.invalid {
+      border-color: var(--danger);
+    }
+
+    .field-block {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .field-label {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .note-textarea {
+      width: 100%;
+      min-height: 82px;
+      resize: vertical;
+      background: var(--bg-input);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-md);
+      color: var(--text-primary);
+      padding: 8px 10px;
+      font-size: 12.5px;
+      line-height: 1.5;
+      outline: none;
+    }
+
+    .note-textarea:focus {
+      border-color: var(--border-focus);
+    }
+
+    /* Raycast 风格结构化 Metadata 键值对表（1px 细线分隔） */
+    .meta-table {
+      border-top: 1px solid var(--border-hairline);
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .meta-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 2px;
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .meta-row:last-child {
+      border-bottom: none;
+    }
+
+    .meta-key {
+      font-size: 12px;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .meta-val {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .ctrl-select, .ctrl-input {
+      background: var(--bg-input);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-sm);
+      color: var(--text-primary);
+      padding: 4px 8px;
+      font-size: 12px;
+      outline: none;
+    }
+
+    .ctrl-input[type="number"] {
+      width: 60px;
+    }
+
+    .ctrl-select:disabled, .ctrl-input:disabled {
+      opacity: 0.45;
+    }
+
+    .chip {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border-hairline);
+      color: var(--text-secondary);
+      border-radius: 4px;
+      padding: 2px 7px;
+      font-size: 11px;
+    }
+
+    .chip:hover {
+      color: var(--text-primary);
+      background: rgba(255, 255, 255, 0.09);
+    }
+
+    /* 单层子任务块 */
+    .subtasks-box {
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-md);
+      background: rgba(0, 0, 0, 0.15);
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .subtask-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 0;
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .subtask-item:last-of-type {
+      border-bottom: none;
+    }
+
+    .subtask-add-row {
+      display: flex;
+      gap: 6px;
+      margin-top: 4px;
+    }
+
+    .detail-footer-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: 6px;
+    }
+
+    /* 变体 B：Todoist 双栏模态弹窗 */
+    .modal-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(8, 9, 12, 0.68);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 30;
+      padding: 28px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .todoist-modal {
+      width: min(820px, 100%);
+      max-height: 92%;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-outer);
+      border-radius: var(--radius-win);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .modal-header {
+      height: 42px;
+      padding: 0 14px;
+      border-bottom: 1px solid var(--border-hairline);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .modal-body-grid {
+      display: grid;
+      grid-template-columns: 65% 35%;
+      overflow-y: auto;
+      min-height: 360px;
+    }
+
+    .modal-left {
+      padding: 16px 18px;
+      border-right: 1px solid var(--border-hairline);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .modal-right {
+      padding: 14px 16px;
+      background: rgba(0, 0, 0, 0.14);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* 底栏（Raycast Windows 平铺 Footer Bar + 1px 顶细线） */
+    .footerbar {
+      height: 36px;
+      padding: 0 14px;
+      border-top: 1px solid var(--border-hairline);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      flex-shrink: 0;
+      background: rgba(18, 19, 23, 0.9);
+    }
+
+    .footer-left, .footer-right {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .kbd-action {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      color: var(--text-secondary);
+      padding: 2px 5px;
+      border-radius: 4px;
+    }
+
+    .kbd-action:hover {
+      background: var(--bg-hover);
+      color: var(--text-primary);
+    }
+
+    kbd {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 4px;
+      padding: 1px 5px;
+      font-size: 10.5px;
+      font-family: var(--font-sans);
+      color: var(--text-primary);
+    }
+
+    /* Ctrl+K Raycast Action Panel */
+    .cmd-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.45);
+      display: none;
+      align-items: flex-end;
+      justify-content: flex-end;
+      padding: 0 14px 44px;
+      z-index: 40;
+    }
+
+    .cmd-backdrop.open {
+      display: flex;
+    }
+
+    .cmd-panel {
+      width: 310px;
+      background: #1d1f25;
+      border: 1px solid var(--border-outer);
+      border-radius: 8px;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65);
+      overflow: hidden;
+    }
+
+    .cmd-search {
+      width: 100%;
+      background: transparent;
+      border: none;
+      border-bottom: 1px solid var(--border-hairline);
+      color: var(--text-primary);
+      padding: 9px 11px;
+      font-size: 12.5px;
+      outline: none;
+    }
+
+    .cmd-list {
+      max-height: 260px;
+      overflow-y: auto;
+      padding: 5px;
+    }
+
+    .cmd-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 8px;
+      border-radius: 5px;
+      font-size: 12px;
+      color: var(--text-primary);
+    }
+
+    .cmd-item:hover, .cmd-item.active {
+      background: var(--bg-selected);
+    }
+
+    .cmd-item.danger {
+      color: #ff9a9a;
+    }
+
+    /* Toast 非阻断提示 */
+    .toast {
+      position: absolute;
+      left: 50%;
+      bottom: 46px;
+      transform: translateX(-50%);
+      background: #23262e;
+      border: 1px solid var(--border-outer);
+      color: var(--text-primary);
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.16s ease;
+      z-index: 50;
+    }
+
+    .toast.show {
+      opacity: 1;
+    }
+
+    /* 底部悬浮原型控制条 */
+    .proto-bar {
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(20, 22, 28, 0.94);
+      border: 1px solid rgba(94, 158, 255, 0.35);
+      border-radius: 999px;
+      padding: 6px 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
+      z-index: 60;
+      font-size: 12px;
+    }
+
+    .proto-tag {
+      color: #93c0ff;
+      font-weight: 600;
+      padding: 0 6px;
+    }
+
+    .proto-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text-secondary);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+    }
+
+    .proto-btn.active {
+      background: var(--accent-soft);
+      border-color: rgba(94, 158, 255, 0.4);
+      color: #cfe2ff;
+      font-weight: 500;
+    }
+
+    .proto-btn.sim {
+      border-color: rgba(229, 169, 60, 0.35);
+      color: #f3c875;
+    }
+
+    .proto-btn.sim:hover {
+      background: var(--warn-soft);
+    }
+
+    .mcp-code {
+      background: #121317;
+      border: 1px solid var(--border-hairline);
+      border-radius: 6px;
+      padding: 10px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: #cdd6f4;
+      overflow-x: auto;
+      white-space: pre;
+      margin: 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="stage">
+    <div id="appWindow" class="app-window variant-a">
+      <!-- 顶栏 -->
+      <div class="topbar">
+        <div class="win-badge">
+          <span class="win-dot"></span>
+          <span>Desktop Reminder · 任务管理</span>
+        </div>
+        <div class="search-box">
+          <input id="searchInput" class="search-input" type="text" placeholder="搜索任务标题、备注或分组..." />
+        </div>
+        <select id="completedGroupSelect" class="top-filter" style="display:none;">
+          <option value="by_date">Completed: By date</option>
+          <option value="by_type">Completed: By type</option>
+        </select>
+        <button id="copyMcpBtn" class="top-btn" type="button">复制 MCP 配置</button>
+      </div>
+
+      <!-- 主工作区 -->
+      <div class="workspace">
+        <!-- 左导航栏 -->
+        <aside id="sidebar" class="sidebar"></aside>
+
+        <!-- 中任务列表 -->
+        <main class="list-pane">
+          <div class="pane-header">
+            <div class="pane-title">
+              <span id="paneTitle">Active</span>
+              <span id="paneSubtitle" class="pane-subtitle"></span>
+            </div>
+            <button id="addSectionBtn" class="btn sm" type="button" style="display:none;">+ 分组</button>
+          </div>
+
+          <div id="quickAddWrap" class="quick-add-wrap">
+            <div id="quickAddBox" class="quick-add-box">
+              <span style="color:var(--text-muted);">+</span>
+              <input id="quickAddInput" class="quick-add-input" type="text" placeholder="输入任务标题按 Enter 创建（支持 [说明](https://...)，试试输错链接看校验）" />
+            </div>
+            <div id="quickAddError" class="inline-err" style="display:none;"></div>
+          </div>
+
+          <div id="taskScroll" class="task-scroll"></div>
+        </main>
+
+        <!-- 变体 A 右常驻详情面板 -->
+        <section id="detailPane" class="detail-pane"></section>
+      </div>
+
+      <!-- 变体 B：Todoist 风格双栏模态详情 -->
+      <div id="modalBackdrop" class="modal-backdrop">
+        <div id="todoistModal" class="todoist-modal"></div>
+      </div>
+
+      <!-- 复制 MCP 配置弹窗 -->
+      <div id="mcpBackdrop" class="modal-backdrop">
+        <div class="todoist-modal" style="width:min(600px,100%);">
+          <div class="modal-header">
+            <span>复制本地 MCP 配置（绿色便携路径，不修改外部配置文件）</span>
+            <button id="closeMcpBtn" class="btn sm" type="button">关闭 (Esc)</button>
+          </div>
+          <div style="padding:14px 16px; display:flex; flex-direction:column; gap:10px;">
+            <div style="display:flex; gap:6px;">
+              <button id="mcpJsonTab" class="btn sm primary" type="button">Claude / Cursor (JSON)</button>
+              <button id="mcpTomlTab" class="btn sm" type="button">Codex (TOML)</button>
+            </div>
+            <pre id="mcpSnippet" class="mcp-code"></pre>
+            <div style="display:flex; justify-content:flex-end;">
+              <button id="doCopyMcpBtn" class="btn primary" type="button">复制到剪贴板</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Ctrl+K Raycast Action Panel -->
+      <div id="cmdBackdrop" class="cmd-backdrop">
+        <div class="cmd-panel">
+          <input id="cmdSearch" class="cmd-search" type="text" placeholder="搜索动作..." />
+          <div id="cmdList" class="cmd-list"></div>
+        </div>
+      </div>
+
+      <!-- 底栏 -->
+      <div class="footerbar">
+        <div class="footer-left">
+          <span id="statusSummary">SQLite WAL · 实时联动中</span>
+        </div>
+        <div class="footer-right">
+          <span class="kbd-action" id="footerPrimaryHint"></span>
+          <span class="kbd-action" id="openCmdBtn">Actions <kbd>Ctrl</kbd><kbd>K</kbd></span>
+        </div>
+      </div>
+
+      <div id="toast" class="toast"></div>
+    </div>
+  </div>
+
+  <!-- 悬浮原型控制条 -->
+  <div class="proto-bar">
+    <span class="proto-tag">PROTOTYPE</span>
+    <button id="btnVarA" class="proto-btn active" type="button">变体 A：三栏主从常驻（TickTick + Raycast）</button>
+    <button id="btnVarB" class="proto-btn" type="button">变体 B：两栏 + 双栏弹窗（Todoist + Raycast）</button>
+    <button id="btnSimMcp" class="proto-btn sim" type="button">⚡ 模拟外部 MCP 修改当前任务</button>
+  </div>
+
+  <script>
+    const TODAY = '2026-12-03';
+    const WORKDAYS = [
+      '2026-12-01','2026-12-02','2026-12-03','2026-12-04',
+      '2026-12-07','2026-12-08','2026-12-09','2026-12-10','2026-12-11',
+      '2026-12-14','2026-12-15','2026-12-16','2026-12-17','2026-12-18'
+    ];
+
+    const state = {
+      variant: 'A',
+      nav: { kind: 'view', id: 'active' }, // view: active|upcoming|inbox|completed|trash ; list: listId
+      completedGroup: 'by_date',
+      search: '',
+      selectedTaskId: 't-1',
+      modalOpen: false,
+      mcpOpen: false,
+      mcpFormat: 'json',
+      cmdOpen: false,
+      cmdQuery: '',
+      draft: null, // { taskId, baseVersion, title, note, listId, sectionId, startDate, repeatType, repeatInterval, conflict }
+      lists: [
+        { id: 'list-default', name: '默认清单', isDefault: true, position: 1000 },
+        { id: 'list-work', name: '工作推进', isDefault: false, position: 2000 },
+        { id: 'list-life', name: '个人生活', isDefault: false, position: 3000 }
+      ],
+      sections: [
+        { id: 'sec-1', listId: 'list-work', name: '本周重点', position: 1000 },
+        { id: 'sec-2', listId: 'list-work', name: '周期例行', position: 2000 }
+      ],
+      tasks: [
+        {
+          id: 't-1', listId: 'list-work', sectionId: 'sec-2', parentId: null, isMain: false,
+          title: '检查每日构建日志 [CI 面板](https://github.com/Stanley-Tr/desktop-reminder/actions)',
+          note: '重点关注 Windows x64 便携包 smoke 测试是否通过。',
+          isCompleted: false, startDate: '2026-12-03', completedDate: null,
+          repeatType: 'workday', repeatInterval: 1, position: 1000, version: 1,
+          deletedAt: null, deletedWithParent: false
+        },
+        {
+          id: 't-2', listId: 'list-work', sectionId: 'sec-1', parentId: null, isMain: true,
+          title: 'SQLite 与编辑窗口架构收口',
+          note: '按 Wayfinder 地图逐票拍板，不急着提前写实现代码。',
+          isCompleted: false, startDate: null, completedDate: null,
+          repeatType: null, repeatInterval: null, position: 1000, version: 1,
+          deletedAt: null, deletedWithParent: false
+        },
+        {
+          id: 't-2-1', listId: 'list-work', sectionId: 'sec-1', parentId: 't-2', isMain: false,
+          title: '确认编辑窗口双变体交互原型',
+          note: '验证三栏常驻 vs 双栏弹窗手感。',
+          isCompleted: false, startDate: '2026-12-03', completedDate: null,
+          repeatType: null, repeatInterval: null, position: 1000, version: 1,
+          deletedAt: null, deletedWithParent: false
+        },
+        {
+          id: 't-2-2', listId: 'list-work', sectionId: 'sec-1', parentId: 't-2', isMain: false,
+          title: '核对小卡片菜单与本地配置收口',
+          note: '',
+          isCompleted: false, startDate: '2026-12-05', completedDate: null,
+          repeatType: null, repeatInterval: null, position: 2000, version: 1,
+          deletedAt: null, deletedWithParent: false
+        },
+        {
+          id: 't-2-3', listId: 'list-work', sectionId: 'sec-1', parentId: 't-2', isMain: false,
+          title: '完成 SQLite 表结构与 node:sqlite 选型',
+          note: '',
+          isCompleted: true, startDate: '2026-12-02', completedDate: '2026-12-03',
+          repeatType: null, repeatInterval: null, position: 3000, version: 1,
+          deletedAt: null, deletedWithParent: false
+        },
+        {
+          id: 't-3', listId: 'list-default', sectionId: null, parentId: null, isMain: false,
+          title: '[灵感] 梳理常用 MCP Prompt 模板',
+          note: '放进 Inbox 等周末再排期。',
+          isCompleted: false, startDate: null, completedDate: null,
+          repeatType: null, repeatInterval: null, position: 1000, version: 1,
+          deletedAt: null, deletedWithParent: false
+        },
+        {
+          id: 't-4', listId: 'list-life', sectionId: null, parentId: null, isMain: false,
+          title: '每两工作日备份一次个人资料库',
+          note: '',
+          isCompleted: false, startDate: '2026-12-04', completedDate: null,
+          repeatType: 'workday', repeatInterval: 2, position: 1000, version: 1,
+          deletedAt: null, deletedWithParent: false
+        },
+        {
+          id: 't-5', listId: 'list-life', sectionId: null, parentId: null, isMain: false,
+          title: '缴费：宽带月度账单',
+          note: '',
+          isCompleted: true, startDate: '2026-12-01', completedDate: '2026-12-02',
+          repeatType: null, repeatInterval: null, position: 2000, version: 1,
+          deletedAt: null, deletedWithParent: false
+        }
+      ]
+    };
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.remove('show'), 2600);
+    }
+
+    function validateTitle(raw) {
+      const title = raw.trim();
+      if (!title) return '标题不能为空或纯空白。';
+      const re = /\[([^\]]*)\]\(([^)]*)\)/g;
+      let m;
+      while ((m = re.exec(title)) !== null) {
+        const label = m[1].trim();
+        const url = m[2].trim();
+        if (!label) return 'Markdown 链接说明不能为空（例如 [说明](https://...)）。';
+        try {
+          const parsed = new URL(url);
+          if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+            return `仅支持 http:// 或 https:// 链接，当前协议为 ${parsed.protocol}`;
+          }
+        } catch {
+          return `链接地址无效：${url}`;
+        }
+      }
+      return null;
+    }
+
+    function renderTitleHtml(title) {
+      const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+      return esc(title).replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, (_, label, url) => {
+        return `<span class="task-link-inline" title="${url}">${label}</span>`;
+      });
+    }
+
+    function taskView(t) {
+      if (t.deletedAt) return 'trash';
+      if (t.isMain) return null;
+      if (t.isCompleted) return 'completed';
+      if (!t.startDate) return 'inbox';
+      return t.startDate <= TODAY ? 'active' : 'upcoming';
+    }
+
+    function advanceRecurrence(startDate, type, interval) {
+      if (type === 'workday') {
+        const step = Math.max(1, Number(interval) || 1);
+        const later = WORKDAYS.filter((d) => d > startDate);
+        if (later.length < step) return null;
+        return later[step - 1];
+      }
+      const [y, m, d] = startDate.split('-').map(Number);
+      if (type === 'week') {
+        const dt = new Date(Date.UTC(y, m - 1, d + 7));
+        return dt.toISOString().slice(0, 10);
+      }
+      if (type === 'month') {
+        const targetMonth = m; // 0-based next month = m
+        const lastDay = new Date(Date.UTC(y, targetMonth + 1, 0)).getUTCDate();
+        const dt = new Date(Date.UTC(y, targetMonth, Math.min(d, lastDay)));
+        return dt.toISOString().slice(0, 10);
+      }
+      return null;
+    }
+
+    function getList(id) {
+      return state.lists.find((l) => l.id === id) || state.lists[0];
+    }
+
+    function getSection(id) {
+      return state.sections.find((s) => s.id === id) || null;
+    }
+
+    function activeSubtasksOf(parentId) {
+      return state.tasks
+        .filter((t) => t.parentId === parentId && !t.deletedAt)
+        .sort((a, b) => a.position - b.position);
+    }
+
+    function openDraftFor(taskId) {
+      const t = state.tasks.find((x) => x.id === taskId);
+      if (!t) {
+        state.draft = null;
+        return;
+      }
+      state.draft = {
+        taskId: t.id,
+        baseVersion: t.version,
+        title: t.title,
+        note: t.note || '',
+        listId: t.listId,
+        sectionId: t.sectionId || '',
+        startDate: t.startDate || '',
+        repeatType: t.repeatType || '',
+        repeatInterval: t.repeatInterval || 1,
+        conflict: false,
+        titleError: null
+      };
+    }
+
+    function selectTask(taskId, openModalIfB = false) {
+      state.selectedTaskId = taskId;
+      openDraftFor(taskId);
+      if (state.variant === 'B' && openModalIfB) {
+        state.modalOpen = true;
+      }
+      render();
+    }
+
+    function closeOrToggleTask(taskId) {
+      const t = state.tasks.find((x) => x.id === taskId);
+      if (!t || t.isMain || t.deletedAt) return;
+      if (!t.isCompleted && t.repeatType) {
+        const nextDate = advanceRecurrence(t.startDate, t.repeatType, t.repeatInterval);
+        if (!nextDate) {
+          showToast('推进失败：china-workdays.json 缺少足够后续工作日');
+          return;
+        }
+        t.startDate = nextDate;
+        t.version += 1;
+        showToast(`循环任务已推进至 ${nextDate}（保持未完成）`);
+      } else if (!t.isCompleted) {
+        t.isCompleted = true;
+        t.completedDate = TODAY;
+        t.version += 1;
+        showToast('任务已完成，已记录完成日期 ' + TODAY);
+      } else {
+        t.isCompleted = false;
+        t.completedDate = null;
+        t.version += 1;
+        showToast('任务已恢复为未完成，原排序位置保持不变');
+      }
+      if (state.draft && state.draft.taskId === t.id) openDraftFor(t.id);
+      render();
+    }
+
+    function saveDraft(forceOverwrite = false) {
+      const d = state.draft;
+      if (!d) return;
+      const t = state.tasks.find((x) => x.id === d.taskId);
+      if (!t) return;
+
+      const err = validateTitle(d.title);
+      if (err) {
+        d.titleError = err;
+        render();
+        return;
+      }
+      if (!forceOverwrite && t.version !== d.baseVersion) {
+        d.conflict = true;
+        render();
+        return;
+      }
+      if (d.repeatType) {
+        if (t.isMain || t.parentId || t.isCompleted) {
+          showToast('校验拒绝：Main Task、Sub-task 与已完成任务不可设置循环规则');
+          return;
+        }
+        if (!d.startDate) {
+          showToast('校验拒绝：设置循环规则前必须先指定有效开始日期');
+          return;
+        }
+      }
+
+      t.title = d.title.trim();
+      t.note = d.note;
+      if (!t.parentId) {
+        t.listId = d.listId;
+        t.sectionId = d.sectionId || null;
+        if (t.isMain) {
+          state.tasks.filter((c) => c.parentId === t.id).forEach((c) => {
+            c.listId = t.listId;
+            c.sectionId = t.sectionId;
+          });
+        }
+      }
+      if (!t.isMain) {
+        t.startDate = d.startDate || null;
+        t.repeatType = d.repeatType || null;
+        t.repeatInterval = d.repeatType === 'workday' ? Math.max(1, Number(d.repeatInterval) || 1) : (d.repeatType ? 1 : null);
+      }
+      t.version += 1;
+      openDraftFor(t.id);
+      showToast(`已保存（version ${t.version}），已同步刷新桌面小卡片`);
+      render();
+    }
+
+    function softDeleteTask(taskId) {
+      const t = state.tasks.find((x) => x.id === taskId);
+      if (!t || t.deletedAt) return;
+      const now = new Date().toISOString();
+      t.deletedAt = now;
+      t.deletedWithParent = false;
+      t.version += 1;
+
+      if (t.isMain) {
+        state.tasks.filter((c) => c.parentId === t.id && !c.deletedAt).forEach((c) => {
+          c.deletedAt = now;
+          c.deletedWithParent = true;
+          c.version += 1;
+        });
+        showToast('Main Task 及其子任务已整树移入回收站');
+      } else if (t.parentId) {
+        const parent = state.tasks.find((p) => p.id === t.parentId);
+        if (parent && activeSubtasksOf(parent.id).length === 0) {
+          parent.isMain = false;
+          parent.version += 1;
+          showToast('最后一条子任务已移入回收站，原 Main Task 已自动降级为独立任务');
+        } else {
+          showToast('子任务已移入回收站');
+        }
+      } else {
+        showToast('任务已移入回收站');
+      }
+      state.modalOpen = false;
+      render();
+    }
+
+    function restoreTask(taskId) {
+      const t = state.tasks.find((x) => x.id === taskId);
+      if (!t || !t.deletedAt) return;
+      if (t.isMain) {
+        t.deletedAt = null;
+        state.tasks.filter((c) => c.parentId === t.id && c.deletedWithParent).forEach((c) => {
+          c.deletedAt = null;
+          c.deletedWithParent = false;
+        });
+        showToast('已整树恢复 Main Task 及其子任务');
+      } else if (t.parentId && !t.deletedWithParent) {
+        const p = state.tasks.find((x) => x.id === t.parentId);
+        if (p && !p.deletedAt && !p.isCompleted && !p.repeatType) {
+          p.isMain = true;
+          p.startDate = null;
+          t.deletedAt = null;
+          t.listId = p.listId;
+          t.sectionId = p.sectionId;
+          showToast('子任务已恢复并重新挂回原 Main Task');
+        } else {
+          t.parentId = null;
+          t.deletedAt = null;
+          if (!state.lists.some((l) => l.id === t.listId)) t.listId = 'list-default';
+          showToast('原 Main Task 不可用，已降级恢复为独立任务');
+        }
+      } else {
+        t.deletedAt = null;
+        if (!state.lists.some((l) => l.id === t.listId)) t.listId = 'list-default';
+        showToast('任务已从回收站恢复');
+      }
+      render();
+    }
+
+    function addSubtaskTo(taskId, subTitleRaw) {
+      const parent = state.tasks.find((x) => x.id === taskId);
+      if (!parent || parent.deletedAt) return;
+      const err = validateTitle(subTitleRaw);
+      if (err) {
+        showToast(err);
+        return;
+      }
+      if (!parent.isMain) {
+        if (parent.isCompleted || parent.repeatType) {
+          showToast('校验拒绝：已完成或带循环规则的任务不可升级为 Main Task');
+          return;
+        }
+        parent.isMain = true;
+        parent.startDate = null;
+        parent.version += 1;
+      }
+      const subs = activeSubtasksOf(parent.id);
+      const nextPos = subs.length ? subs[subs.length - 1].position + 1000 : 1000;
+      state.tasks.push({
+        id: 't-' + Math.random().toString(36).slice(2, 8),
+        listId: parent.listId,
+        sectionId: parent.sectionId,
+        parentId: parent.id,
+        isMain: false,
+        title: subTitleRaw.trim(),
+        note: '',
+        isCompleted: false,
+        startDate: TODAY,
+        completedDate: null,
+        repeatType: null,
+        repeatInterval: null,
+        position: nextPos,
+        version: 1,
+        deletedAt: null,
+        deletedWithParent: false
+      });
+      openDraftFor(parent.id);
+      showToast('已添加子任务（保持单层树约束）');
+      render();
+    }
+
+    function getCounts() {
+      const c = { active: 0, upcoming: 0, inbox: 0, completed: 0, trash: 0 };
+      state.tasks.forEach((t) => {
+        if (t.deletedAt) {
+          if (!t.deletedWithParent) c.trash += 1;
+          return;
+        }
+        const v = taskView(t);
+        if (v && c[v] !== undefined) c[v] += 1;
+      });
+      return c;
+    }
+
+    function renderSidebar() {
+      const counts = getCounts();
+      const views = [
+        { id: 'active', label: 'Active', icon: '◉', count: counts.active },
+        { id: 'upcoming', label: 'Upcoming', icon: '◷', count: counts.upcoming },
+        { id: 'inbox', label: 'Inbox', icon: '⬚', count: counts.inbox },
+        { id: 'completed', label: 'Completed', icon: '✓', count: counts.completed }
+      ];
+      const listHtml = state.lists
+        .slice()
+        .sort((a, b) => a.position - b.position)
+        .map((l) => {
+          const cnt = state.tasks.filter((t) => !t.deletedAt && !t.isMain && !t.isCompleted && t.listId === l.id).length;
+          const active = state.nav.kind === 'list' && state.nav.id === l.id ? 'active' : '';
+          return `
+            <div class="nav-item ${active}" data-nav-kind="list" data-nav-id="${l.id}">
+              <div class="nav-item-left">
+                <span style="color:var(--accent);">•</span>
+                <span class="nav-item-name">${l.name}</span>
+              </div>
+              <span class="nav-count">${cnt}</span>
+            </div>`;
+        }).join('');
+
+      document.getElementById('sidebar').innerHTML = `
+        <div class="nav-section-label"><span>视图 Views</span></div>
+        ${views.map((v) => `
+          <div class="nav-item ${state.nav.kind === 'view' && state.nav.id === v.id ? 'active' : ''}" data-nav-kind="view" data-nav-id="${v.id}">
+            <div class="nav-item-left"><span>${v.icon}</span><span class="nav-item-name">${v.label}</span></div>
+            <span class="nav-count">${v.count}</span>
+          </div>`).join('')}
+        <div class="nav-divider"></div>
+        <div class="nav-section-label">
+          <span>清单 Lists</span>
+          <button id="addListBtn" class="nav-add-btn" type="button" title="新建清单">+</button>
+        </div>
+        ${listHtml}
+        <div class="sidebar-bottom">
+          <div class="nav-item ${state.nav.kind === 'view' && state.nav.id === 'trash' ? 'active' : ''}" data-nav-kind="view" data-nav-id="trash">
+            <div class="nav-item-left"><span>⌫</span><span class="nav-item-name">回收站 Trash</span></div>
+            <span class="nav-count">${counts.trash}</span>
+          </div>
+        </div>
+      `;
+
+      document.querySelectorAll('#sidebar .nav-item').forEach((el) => {
+        el.addEventListener('click', () => {
+          state.nav = { kind: el.dataset.navKind, id: el.dataset.navId };
+          render();
+        });
+      });
+
+      document.getElementById('addListBtn').addEventListener('click', () => {
+        const name = window.prompt('输入新清单名称（全局唯一且不可为空）：');
+        if (!name || !name.trim()) return;
+        const clean = name.trim();
+        if (state.lists.some((l) => l.name === clean)) {
+          showToast('清单名已存在，请换一个名称');
+          return;
+        }
+        const id = 'list-' + Math.random().toString(36).slice(2, 7);
+        state.lists.push({ id, name: clean, isDefault: false, position: (state.lists.length + 1) * 1000 });
+        state.nav = { kind: 'list', id };
+        showToast(`已创建清单「${clean}」`);
+        render();
+      });
+    }
+
+    function renderListPane() {
+      const isTrash = state.nav.kind === 'view' && state.nav.id === 'trash';
+      const isCompleted = state.nav.kind === 'view' && state.nav.id === 'completed';
+      const isList = state.nav.kind === 'list';
+
+      document.getElementById('completedGroupSelect').style.display = isCompleted ? '' : 'none';
+      document.getElementById('addSectionBtn').style.display = isList ? '' : 'none';
+      document.getElementById('quickAddWrap').style.display = isTrash ? 'none' : '';
+
+      const titleMap = { active: 'Active', upcoming: 'Upcoming', inbox: 'Inbox', completed: 'Completed', trash: '回收站 Trash' };
+      document.getElementById('paneTitle').textContent = isList ? getList(state.nav.id).name : titleMap[state.nav.id];
+      document.getElementById('paneSubtitle').textContent = isTrash
+        ? '可恢复或手动彻底删除（MCP 不暴露永久清除）'
+        : (isList ? '无分组任务固定排在顶部，分组排在下方' : '按 清单 → 分组 稳定手动排序');
+
+      const q = state.search.trim().toLowerCase();
+      const matchSearch = (t) => !q || t.title.toLowerCase().includes(q) || (t.note || '').toLowerCase().includes(q);
+      const scroll = document.getElementById('taskScroll');
+
+      if (isTrash) {
+        const trashed = state.tasks.filter((t) => t.deletedAt && !t.deletedWithParent && matchSearch(t));
+        if (!trashed.length) {
+          scroll.innerHTML = '<div class="detail-empty">回收站为空</div>';
+          return;
+        }
+        scroll.innerHTML = trashed.map((t) => `
+          <div class="task-row ${state.selectedTaskId === t.id ? 'selected' : ''}" data-task-id="${t.id}">
+            <span class="main-icon">${t.isMain ? '▸' : '⌫'}</span>
+            <span class="task-title">${renderTitleHtml(t.title)} ${t.isMain ? '<span class="pill">整树</span>' : ''}</span>
+            <div class="task-meta-right">
+              <button class="btn sm" data-restore-id="${t.id}" type="button">恢复</button>
+              <button class="btn sm danger" data-purge-id="${t.id}" type="button">彻底删除</button>
+            </div>
+          </div>`).join('');
+        scroll.querySelectorAll('[data-restore-id]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); restoreTask(b.dataset.restoreId); }));
+        scroll.querySelectorAll('[data-purge-id]').forEach((b) => b.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const id = b.dataset.purgeId;
+          state.tasks = state.tasks.filter((x) => x.id !== id && x.parentId !== id);
+          showToast('已永久清除');
+          render();
+        }));
+        return;
+      }
+
+      // 构建可见项（独立任务 + 有匹配子任务的 Main Task）
+      const visibleItems = [];
+      const matchingActionable = state.tasks.filter((t) => {
+        if (t.deletedAt || t.isMain) return false;
+        if (!matchSearch(t)) return false;
+        if (isList) return t.listId === state.nav.id && !t.isCompleted;
+        return taskView(t) === state.nav.id;
+      });
+
+      const byGroup = new Map();
+      const addToGroup = (key, label, item) => {
+        if (!byGroup.has(key)) byGroup.set(key, { label, rows: [] });
+        byGroup.get(key).rows.push(item);
+      };
+
+      // 按清单 → 无分组在前、分组在后 组装
+      const targetLists = isList ? [getList(state.nav.id)] : state.lists.slice().sort((a, b) => a.position - b.position);
+
+      if (isCompleted && state.completedGroup === 'by_date') {
+        const dates = [...new Set(matchingActionable.map((t) => t.completedDate || 'No recorded date'))].sort((a, b) => b.localeCompare(a));
+        dates.forEach((d) => {
+          matchingActionable.filter((t) => (t.completedDate || 'No recorded date') === d).forEach((t) => {
+            addToGroup(d, d, { kind: 'task', task: t });
+          });
+        });
+      } else {
+        targetLists.forEach((l) => {
+          const secs = [{ id: null, name: null }, ...state.sections.filter((s) => s.listId === l.id).sort((a, b) => a.position - b.position)];
+          secs.forEach((sec) => {
+            const topTasks = state.tasks
+              .filter((t) => !t.deletedAt && !t.parentId && t.listId === l.id && (t.sectionId || null) === sec.id)
+              .sort((a, b) => a.position - b.position);
+            topTasks.forEach((top) => {
+              const gKey = `${l.id}::${sec.id || 'none'}`;
+              const gLabel = isList ? (sec.name || '无分组') : (sec.name ? `${l.name} · ${sec.name}` : l.name);
+              if (top.isMain) {
+                const subs = activeSubtasksOf(top.id).filter((sub) => matchingActionable.some((m) => m.id === sub.id));
+                if (subs.length) {
+                  addToGroup(gKey, gLabel, { kind: 'main', task: top });
+                  subs.forEach((sub) => addToGroup(gKey, gLabel, { kind: 'sub', task: sub }));
+                }
+              } else if (matchingActionable.some((m) => m.id === top.id)) {
+                addToGroup(gKey, gLabel, { kind: 'task', task: top });
+              }
+            });
+          });
+        });
+      }
+
+      if (!byGroup.size) {
+        scroll.innerHTML = '<div class="detail-empty">当前筛选下暂无任务</div>';
+        return;
+      }
+
+      // Raycast List+Detail 去噪法则：变体 A 左列表精简右侧胶囊，变体 B 宽列表可多显归属与日期
+      const showRichMeta = state.variant === 'B';
+      let html = '';
+      for (const { label, rows } of byGroup.values()) {
+        html += `<div class="group-header"><span>${label}</span><span>${rows.filter((r) => r.kind !== 'main').length}</span></div>`;
+        rows.forEach(({ kind, task: t }) => {
+          const sel = state.selectedTaskId === t.id ? 'selected' : '';
+          if (kind === 'main') {
+            html += `
+              <div class="task-row main-row ${sel}" data-task-id="${t.id}">
+                <span class="main-icon">▾</span>
+                <span class="task-title">${renderTitleHtml(t.title)}</span>
+                <div class="task-meta-right">${t.note ? '<span title="含备注">≡</span>' : ''}<span class="pill">Main</span></div>
+              </div>`;
+            return;
+          }
+          const subCls = kind === 'sub' ? 'subtask-row' : '';
+          const cbCls = t.isCompleted ? 'checked' : (t.repeatType ? 'recurring' : '');
+          const cbTxt = t.isCompleted ? '✓' : (t.repeatType ? '↻' : '');
+          const repeatBadge = t.repeatType ? `<span class="pill accent">${t.repeatType === 'workday' && t.repeatInterval > 1 ? 'workday:' + t.repeatInterval : t.repeatType}</span>` : '';
+          const dateTxt = t.startDate ? `<span>${t.startDate}</span>` : '';
+          html += `
+            <div class="task-row ${subCls} ${sel}" data-task-id="${t.id}">
+              <span class="checkbox ${cbCls}" data-toggle-id="${t.id}">${cbTxt}</span>
+              <span class="task-title ${t.isCompleted ? 'done' : ''}">${renderTitleHtml(t.title)}</span>
+              <div class="task-meta-right">
+                ${t.note ? '<span title="含纯文本备注">≡</span>' : ''}
+                ${showRichMeta ? repeatBadge : ''}
+                ${dateTxt}
+              </div>
+            </div>`;
+        });
+      }
+      scroll.innerHTML = html;
+
+      scroll.querySelectorAll('.task-row').forEach((row) => {
+        row.addEventListener('click', () => selectTask(row.dataset.taskId, state.variant === 'B'));
+      });
+      scroll.querySelectorAll('[data-toggle-id]').forEach((cb) => {
+        cb.addEventListener('click', (e) => {
+          e.stopPropagation();
+          closeOrToggleTask(cb.dataset.toggleId);
+        });
+      });
+    }
+
+    function buildDetailFieldsHtml(t, d, isModal) {
+      const listSecs = state.sections.filter((s) => s.listId === d.listId);
+      const canSetRepeat = !t.isMain && !t.parentId && !t.isCompleted;
+      const subs = t.isMain ? activeSubtasksOf(t.id) : [];
+      const conflictHtml = d.conflict ? `
+        <div class="conflict-banner">
+          <span>⚠️ 冲突：该任务已被外部 MCP 更新至 version ${t.version}（你的草稿基于 version ${d.baseVersion}）</span>
+          <div class="conflict-actions">
+            <button id="btnOverwrite" class="btn sm primary" type="button">以我的修改覆盖</button>
+            <button id="btnReloadLatest" class="btn sm" type="button">放弃并加载最新</button>
+          </div>
+        </div>` : '';
+
+      const leftPart = `
+        ${conflictHtml}
+        <div class="field-block">
+          <div class="field-label">
+            <span>任务标题（支持受限链接 [说明](https://...)）</span>
+            <span style="font-weight:400;">v${t.version}${t.isMain ? ' · Main Task' : (t.parentId ? ' · Sub-task' : '')}</span>
+          </div>
+          <div class="detail-title-row">
+            ${t.isMain ? '<span class="main-icon" style="margin-top:9px;">▾</span>' : `<span id="detailCheckbox" class="checkbox ${t.isCompleted ? 'checked' : (t.repeatType ? 'recurring' : '')}" style="margin-top:9px;">${t.isCompleted ? '✓' : (t.repeatType ? '↻' : '')}</span>`}
+            <input id="detailTitleInput" class="title-input ${d.titleError ? 'invalid' : ''}" type="text" value="${d.title.replace(/"/g, '&quot;')}" />
+          </div>
+          ${d.titleError ? `<div class="inline-err">${d.titleError}</div>` : ''}
+        </div>
+
+        <div class="field-block">
+          <div class="field-label"><span>纯文本备注 Task Note（不解析 Markdown）</span></div>
+          <textarea id="detailNoteInput" class="note-textarea" placeholder="记录背景、约束或待查信息...">${d.note}</textarea>
+        </div>
+
+        ${!t.parentId ? `
+        <div class="subtasks-box">
+          <div class="field-label">
+            <span>单层子任务 Sub-tasks ${t.isMain ? `(${subs.filter((s) => s.isCompleted).length}/${subs.length})` : '(添加首个子任务将升级为 Main Task)'}</span>
+          </div>
+          ${subs.map((s) => `
+            <div class="subtask-item">
+              <span class="checkbox ${s.isCompleted ? 'checked' : ''}" data-sub-toggle="${s.id}">${s.isCompleted ? '✓' : ''}</span>
+              <span class="task-title ${s.isCompleted ? 'done' : ''}" data-sub-open="${s.id}">${renderTitleHtml(s.title)}</span>
+              <span style="font-size:11px;color:var(--text-muted);">${s.startDate || 'Inbox'}</span>
+              <button class="btn sm danger" data-sub-del="${s.id}" type="button">移入回收站</button>
+            </div>`).join('')}
+          <div class="subtask-add-row">
+            <input id="newSubInput" class="ctrl-input" style="flex:1;" type="text" placeholder="输入子任务标题，按 Enter 或点击添加..." ${t.isCompleted || t.repeatType ? 'disabled' : ''} />
+            <button id="addSubBtn" class="btn sm" type="button" ${t.isCompleted || t.repeatType ? 'disabled' : ''}>+ 子任务</button>
+          </div>
+          ${(t.isCompleted || t.repeatType) ? '<div style="font-size:11px;color:var(--text-muted);">提示：已完成或带循环规则的任务不可升级为 Main Task</div>' : ''}
+        </div>` : `<div style="font-size:12px;color:var(--text-muted);">当前为 Sub-task（隶属于 Main Task，仅支持单层，不可单独跨清单移动）。</div>`}
+      `;
+
+      const rightMetaPart = `
+        <div class="meta-table">
+          <div class="meta-row">
+            <span class="meta-key">清单 List</span>
+            <div class="meta-val">
+              <select id="detailListSelect" class="ctrl-select" ${t.parentId ? 'disabled' : ''}>
+                ${state.lists.map((l) => `<option value="${l.id}" ${l.id === d.listId ? 'selected' : ''}>${l.name}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+          <div class="meta-row">
+            <span class="meta-key">分组 Section</span>
+            <div class="meta-val">
+              <select id="detailSectionSelect" class="ctrl-select" ${t.parentId ? 'disabled' : ''}>
+                <option value="">无分组</option>
+                ${listSecs.map((s) => `<option value="${s.id}" ${s.id === d.sectionId ? 'selected' : ''}>${s.name}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+          <div class="meta-row">
+            <span class="meta-key">开始日期 Start Date</span>
+            <div class="meta-val">
+              <input id="detailStartDate" class="ctrl-input" type="date" value="${d.startDate}" ${t.isMain ? 'disabled' : ''} />
+              ${!t.isMain ? `
+                <button class="chip" data-quick-date="2026-12-03" type="button">今天</button>
+                <button class="chip" data-quick-date="2026-12-04" type="button">明天</button>
+                <button class="chip" data-quick-date="" type="button">清空</button>` : '<span style="font-size:11px;color:var(--text-muted);">Main Task 无日期</span>'}
+            </div>
+          </div>
+          <div class="meta-row">
+            <span class="meta-key">循环 Repeat</span>
+            <div class="meta-val">
+              <select id="detailRepeatType" class="ctrl-select" ${!canSetRepeat ? 'disabled' : ''}>
+                <option value="" ${!d.repeatType ? 'selected' : ''}>不循环</option>
+                <option value="workday" ${d.repeatType === 'workday' ? 'selected' : ''}>中国工作日 (workday:N)</option>
+                <option value="week" ${d.repeatType === 'week' ? 'selected' : ''}>每周 (week)</option>
+                <option value="month" ${d.repeatType === 'month' ? 'selected' : ''}>每月 (month)</option>
+              </select>
+              ${d.repeatType === 'workday' ? `<input id="detailRepeatInterval" class="ctrl-input" type="number" min="1" value="${d.repeatInterval}" ${!canSetRepeat ? 'disabled' : ''} />` : ''}
+            </div>
+          </div>
+        </div>
+
+        <div class="detail-footer-actions">
+          <button id="deleteTaskBtn" class="btn danger" type="button">移入回收站</button>
+          <button id="saveTaskBtn" class="btn primary" type="button">保存修改 (Ctrl+Enter)</button>
+        </div>
+      `;
+
+      if (isModal) {
+        const listObj = getList(t.listId);
+        const secObj = getSection(t.sectionId);
+        return `
+          <div class="modal-header">
+            <span>${listObj.name}${secObj ? ' / ' + secObj.name : ''}</span>
+            <button id="closeModalBtn" class="btn sm" type="button">关闭 (Esc)</button>
+          </div>
+          <div class="modal-body-grid">
+            <div class="modal-left">${leftPart}</div>
+            <div class="modal-right">${rightMetaPart}</div>
+          </div>`;
+      }
+      return `<div class="detail-inner">${leftPart}${rightMetaPart}</div>`;
+    }
+
+    function bindDetailEvents(container, t) {
+      const d = state.draft;
+      const titleEl = container.querySelector('#detailTitleInput');
+      titleEl?.addEventListener('input', (e) => {
+        d.title = e.target.value;
+        d.titleError = validateTitle(d.title);
+        titleEl.classList.toggle('invalid', !!d.titleError);
+      });
+      container.querySelector('#detailNoteInput')?.addEventListener('input', (e) => { d.note = e.target.value; });
+      container.querySelector('#detailListSelect')?.addEventListener('change', (e) => {
+        d.listId = e.target.value;
+        d.sectionId = '';
+        render();
+      });
+      container.querySelector('#detailSectionSelect')?.addEventListener('change', (e) => { d.sectionId = e.target.value; });
+      container.querySelector('#detailStartDate')?.addEventListener('change', (e) => { d.startDate = e.target.value; });
+      container.querySelectorAll('[data-quick-date]').forEach((b) => {
+        b.addEventListener('click', () => {
+          d.startDate = b.dataset.quickDate;
+          render();
+        });
+      });
+      container.querySelector('#detailRepeatType')?.addEventListener('change', (e) => {
+        d.repeatType = e.target.value;
+        if (d.repeatType && !d.startDate) d.startDate = TODAY;
+        render();
+      });
+      container.querySelector('#detailRepeatInterval')?.addEventListener('input', (e) => {
+        d.repeatInterval = Math.max(1, Number(e.target.value) || 1);
+      });
+      container.querySelector('#detailCheckbox')?.addEventListener('click', () => closeOrToggleTask(t.id));
+      container.querySelector('#saveTaskBtn')?.addEventListener('click', () => saveDraft(false));
+      container.querySelector('#deleteTaskBtn')?.addEventListener('click', () => softDeleteTask(t.id));
+      container.querySelector('#btnOverwrite')?.addEventListener('click', () => saveDraft(true));
+      container.querySelector('#btnReloadLatest')?.addEventListener('click', () => { openDraftFor(t.id); render(); });
+      container.querySelector('#closeModalBtn')?.addEventListener('click', () => { state.modalOpen = false; render(); });
+
+      const addSub = () => {
+        const inp = container.querySelector('#newSubInput');
+        if (!inp || !inp.value.trim()) return;
+        addSubtaskTo(t.id, inp.value);
+      };
+      container.querySelector('#addSubBtn')?.addEventListener('click', addSub);
+      container.querySelector('#newSubInput')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') addSub(); });
+
+      container.querySelectorAll('[data-sub-toggle]').forEach((el) => el.addEventListener('click', () => closeOrToggleTask(el.dataset.subToggle)));
+      container.querySelectorAll('[data-sub-open]').forEach((el) => el.addEventListener('click', () => selectTask(el.dataset.subOpen, state.variant === 'B')));
+      container.querySelectorAll('[data-sub-del]').forEach((el) => el.addEventListener('click', () => softDeleteTask(el.dataset.subDel)));
+    }
+
+    function renderDetail() {
+      const detailPane = document.getElementById('detailPane');
+      const modalBackdrop = document.getElementById('modalBackdrop');
+      const todoistModal = document.getElementById('todoistModal');
+
+      const t = state.tasks.find((x) => x.id === state.selectedTaskId && !x.deletedAt);
+      if (!t) {
+        detailPane.innerHTML = '<div class="detail-empty">选择左侧任务查看或编辑详情</div>';
+        modalBackdrop.classList.remove('open');
+        return;
+      }
+      if (!state.draft || state.draft.taskId !== t.id) openDraftFor(t.id);
+
+      if (state.variant === 'A') {
+        modalBackdrop.classList.remove('open');
+        detailPane.innerHTML = buildDetailFieldsHtml(t, state.draft, false);
+        bindDetailEvents(detailPane, t);
+      } else {
+        if (state.modalOpen) {
+          modalBackdrop.classList.add('open');
+          todoistModal.innerHTML = buildDetailFieldsHtml(t, state.draft, true);
+          bindDetailEvents(todoistModal, t);
+        } else {
+          modalBackdrop.classList.remove('open');
+        }
+      }
+    }
+
+    function renderCmd() {
+      const backdrop = document.getElementById('cmdBackdrop');
+      backdrop.classList.toggle('open', state.cmdOpen);
+      if (!state.cmdOpen) return;
+      const items = [
+        { label: '新建任务（聚焦快速添加框）', kbd: 'N', run: () => { document.getElementById('quickAddInput').focus(); } },
+        { label: '保存当前任务修改', kbd: 'Ctrl+Enter', run: () => saveDraft(false) },
+        { label: '切换布局变体（A 三栏常驻 ↔ B 双栏弹窗）', kbd: 'V', run: () => { setVariant(state.variant === 'A' ? 'B' : 'A'); } },
+        { label: '复制本地 MCP 配置片段', kbd: 'M', run: () => { state.mcpOpen = true; renderMcp(); } },
+        { label: '模拟外部 MCP 修改当前任务（测冲突提示）', kbd: 'S', run: () => simulateExternalMcpEdit() },
+        { label: '将当前任务移入回收站', kbd: 'Del', danger: true, run: () => { if (state.selectedTaskId) softDeleteTask(state.selectedTaskId); } }
+      ].filter((it) => !state.cmdQuery || it.label.toLowerCase().includes(state.cmdQuery.toLowerCase()));
+
+      const list = document.getElementById('cmdList');
+      list.innerHTML = items.map((it, idx) => `
+        <div class="cmd-item ${idx === 0 ? 'active' : ''} ${it.danger ? 'danger' : ''}" data-idx="${idx}">
+          <span>${it.label}</span>
+          <kbd>${it.kbd}</kbd>
+        </div>`).join('');
+      list.querySelectorAll('.cmd-item').forEach((el) => {
+        el.addEventListener('click', () => {
+          state.cmdOpen = false;
+          renderCmd();
+          items[Number(el.dataset.idx)].run();
+        });
+      });
+    }
+
+    function renderMcp() {
+      document.getElementById('mcpBackdrop').classList.toggle('open', state.mcpOpen);
+      document.getElementById('mcpJsonTab').classList.toggle('primary', state.mcpFormat === 'json');
+      document.getElementById('mcpTomlTab').classList.toggle('primary', state.mcpFormat === 'toml');
+      const jsonText = `{
+  "mcpServers": {
+    "desktop-reminder": {
+      "command": "D:\\\\Tools\\\\Desktop-Reminder\\\\Desktop Reminder.exe",
+      "args": ["D:\\\\Tools\\\\Desktop-Reminder\\\\resources\\\\mcp-server.cjs"],
+      "env": {
+        "ELECTRON_RUN_AS_NODE": "1"
+      }
+    }
+  }
+}`;
+      const tomlText = `[mcp_servers.desktop-reminder]
+command = "D:\\\\Tools\\\\Desktop-Reminder\\\\Desktop Reminder.exe"
+args = ["D:\\\\Tools\\\\Desktop-Reminder\\\\resources\\\\mcp-server.cjs"]
+
+[mcp_servers.desktop-reminder.env]
+ELECTRON_RUN_AS_NODE = "1"`;
+      document.getElementById('mcpSnippet').textContent = state.mcpFormat === 'json' ? jsonText : tomlText;
+    }
+
+    function setVariant(v) {
+      state.variant = v;
+      state.modalOpen = false;
+      const win = document.getElementById('appWindow');
+      win.classList.toggle('variant-a', v === 'A');
+      win.classList.toggle('variant-b', v === 'B');
+      document.getElementById('btnVarA').classList.toggle('active', v === 'A');
+      document.getElementById('btnVarB').classList.toggle('active', v === 'B');
+      render();
+    }
+
+    function simulateExternalMcpEdit() {
+      const t = state.tasks.find((x) => x.id === state.selectedTaskId && !x.deletedAt);
+      if (!t) {
+        showToast('请先选中一条未删除的任务');
+        return;
+      }
+      t.version += 1;
+      t.note = (t.note ? t.note + '\n' : '') + `[外部 MCP 更新 @ v${t.version}] 已同步最新检查点。`;
+      if (state.draft && state.draft.taskId === t.id) {
+        // 故意保留用户本地草稿不强行覆盖，保存时触发乐观并发冲突
+        state.draft.conflict = true;
+        if (state.variant === 'B') state.modalOpen = true;
+      }
+      showToast(`Named Pipe 收到外部 MCP 写入（v${t.version}）：后台列表已刷新，表单未覆盖用户输入`);
+      render();
+    }
+
+    function render() {
+      renderSidebar();
+      renderListPane();
+      renderDetail();
+      renderCmd();
+      renderMcp();
+      document.getElementById('footerPrimaryHint').innerHTML = state.variant === 'A'
+        ? '保存修改 <kbd>Ctrl</kbd><kbd>↵</kbd>'
+        : '打开任务详情 <kbd>↵</kbd>';
+    }
+
+    // 绑定顶层控件
+    document.getElementById('searchInput').addEventListener('input', (e) => { state.search = e.target.value; renderListPane(); });
+    document.getElementById('completedGroupSelect').addEventListener('change', (e) => { state.completedGroup = e.target.value; renderListPane(); });
+    document.getElementById('btnVarA').addEventListener('click', () => setVariant('A'));
+    document.getElementById('btnVarB').addEventListener('click', () => setVariant('B'));
+    document.getElementById('btnSimMcp').addEventListener('click', simulateExternalMcpEdit);
+
+    document.getElementById('copyMcpBtn').addEventListener('click', () => { state.mcpOpen = true; renderMcp(); });
+    document.getElementById('closeMcpBtn').addEventListener('click', () => { state.mcpOpen = false; renderMcp(); });
+    document.getElementById('mcpJsonTab').addEventListener('click', () => { state.mcpFormat = 'json'; renderMcp(); });
+    document.getElementById('mcpTomlTab').addEventListener('click', () => { state.mcpFormat = 'toml'; renderMcp(); });
+    document.getElementById('doCopyMcpBtn').addEventListener('click', () => {
+      navigator.clipboard?.writeText(document.getElementById('mcpSnippet').textContent).catch(() => {});
+      showToast('已复制 MCP 配置片段到剪贴板');
+      state.mcpOpen = false;
+      renderMcp();
+    });
+
+    document.getElementById('openCmdBtn').addEventListener('click', () => {
+      state.cmdOpen = !state.cmdOpen;
+      state.cmdQuery = '';
+      renderCmd();
+      if (state.cmdOpen) document.getElementById('cmdSearch').focus();
+    });
+    document.getElementById('cmdBackdrop').addEventListener('click', (e) => {
+      if (e.target.id === 'cmdBackdrop') { state.cmdOpen = false; renderCmd(); }
+    });
+    document.getElementById('cmdSearch').addEventListener('input', (e) => { state.cmdQuery = e.target.value; renderCmd(); });
+
+    document.getElementById('addSectionBtn').addEventListener('click', () => {
+      if (state.nav.kind !== 'list') return;
+      const name = window.prompt('输入新分组名称（同一清单内不可重名）：');
+      if (!name || !name.trim()) return;
+      const clean = name.trim();
+      if (state.sections.some((s) => s.listId === state.nav.id && s.name === clean)) {
+        showToast('该清单下已存在同名分组');
+        return;
+      }
+      state.sections.push({
+        id: 'sec-' + Math.random().toString(36).slice(2, 7),
+        listId: state.nav.id,
+        name: clean,
+        position: (state.sections.length + 1) * 1000
+      });
+      showToast(`已在当前清单下新建分组「${clean}」`);
+      render();
+    });
+
+    const quickInput = document.getElementById('quickAddInput');
+    const quickBox = document.getElementById('quickAddBox');
+    const quickErr = document.getElementById('quickAddError');
+    quickInput.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter') return;
+      const err = validateTitle(quickInput.value);
+      if (err) {
+        quickBox.classList.add('invalid');
+        quickErr.textContent = err;
+        quickErr.style.display = 'block';
+        return;
+      }
+      quickBox.classList.remove('invalid');
+      quickErr.style.display = 'none';
+      const targetListId = state.nav.kind === 'list' ? state.nav.id : 'list-default';
+      const startDate = state.nav.kind === 'view' && state.nav.id === 'active' ? TODAY
+        : (state.nav.kind === 'view' && state.nav.id === 'upcoming' ? '2026-12-04' : null);
+      const id = 't-' + Math.random().toString(36).slice(2, 8);
+      state.tasks.push({
+        id, listId: targetListId, sectionId: null, parentId: null, isMain: false,
+        title: quickInput.value.trim(), note: '', isCompleted: false,
+        startDate, completedDate: null, repeatType: null, repeatInterval: null,
+        position: (state.tasks.length + 1) * 1000, version: 1, deletedAt: null, deletedWithParent: false
+      });
+      quickInput.value = '';
+      selectTask(id, false);
+      showToast('已创建任务');
+    });
+
+    // 全局快捷键（Ctrl+K、Ctrl+Enter、Esc 逐层出栈）
+    window.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        state.cmdOpen = !state.cmdOpen;
+        state.cmdQuery = '';
+        renderCmd();
+        if (state.cmdOpen) document.getElementById('cmdSearch').focus();
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        e.preventDefault();
+        saveDraft(false);
+        return;
+      }
+      if (e.key === 'Escape') {
+        if (state.cmdOpen) { state.cmdOpen = false; renderCmd(); return; }
+        if (state.mcpOpen) { state.mcpOpen = false; renderMcp(); return; }
+        if (state.modalOpen) { state.modalOpen = false; render(); return; }
+      }
+    });
+
+    openDraftFor(state.selectedTaskId);
+    render();
+  </script>
+</body>
+</html>

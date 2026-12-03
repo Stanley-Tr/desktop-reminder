@@ -28,15 +28,13 @@ Keep standard skills unchanged. Define project-specific execution rules here.
 
 - Before any frontend optimization list, review, plan, or implementation, including
   work using `impeccable`, read `PRODUCT.md`, inspect the current surface, and verify
-  local evidence for the relevant Raycast appearance and interactions. Each reference
+  evidence for the relevant Raycast appearance and interactions. Each reference
   claim needs a source, date, and applicable platform; visual claims need a viewable
   screenshot, image URL, or video timestamp, not just a product-page link.
-- If required Raycast evidence is missing, invoke `network-research-handoff`, combine
-  remaining gaps into one packet, output only that packet, and wait for returned
-  research. Evidence insufficiency triggers this even when websites are reachable;
-  do not substitute direct browsing. Follow that skill to verify returned evidence.
-  Local code diagnostics may be recorded separately but do not replace the requested
-  Raycast-based recommendations.
+- When required reference evidence is missing locally, gather and verify primary-source
+  evidence directly via web research (or the `research` skill) before proposing
+  changes. Local code diagnostics may be recorded separately alongside verified
+  reference-based recommendations.
 - For each recommendation, show the current problem, verified reference evidence,
   adaptation proposal, and decisions awaiting approval. Distinguish Windows, macOS,
   extension SDK, and client behavior; keep unsupported claims unresolved.
@@ -52,12 +50,13 @@ Keep standard skills unchanged. Define project-specific execution rules here.
 ### Functional design
 
 For feature proposals, functional reviews, and implementation planning, read
-`PRODUCT.md` and use TickTick as the functional reference. Apply the evidence,
-research handoff, recommendation traceability, cross-technology comparison, and
-approval rules in **Frontend design** to TickTick evidence. For functional options,
-judge experience by task-workflow clarity and efficiency.
+`PRODUCT.md` and use TickTick and Todoist as the functional references. Apply the
+evidence, recommendation traceability, cross-technology comparison, and approval
+rules in **Frontend design** to TickTick and Todoist evidence. For functional
+options, judge experience by task-workflow clarity and efficiency.
 
-Keep the reference roles separate: TickTick informs functionality and task workflows;
-Raycast remains the appearance and desktop-shell reference. Evaluate adaptations
-against this product's local Markdown ownership and existing contracts. Referencing
-TickTick does not approve additional features or changes to those contracts.
+Keep the reference roles separate: TickTick and Todoist inform functionality and task
+workflows; Raycast remains the appearance and desktop-shell reference. Evaluate
+adaptations against this product's local data ownership and existing contracts.
+Referencing TickTick or Todoist does not approve additional features or changes to
+those contracts.
