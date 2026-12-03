@@ -19,3 +19,11 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      - run: npm run dist:dir
+      - name: Verify portable bundle layout
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "dist/win-unpacked/Desktop Reminder.exe")) { throw "Missing Desktop Reminder.exe" }
+          if (-not (Test-Path "dist/win-unpacked/resources/assets/tray-icon.png")) { throw "Missing unpacked tray-icon.png" }
+          if (-not (Test-Path "dist/win-unpacked/resources/bundled-data/reminders.example.md")) { throw "Missing bundled reminders.example.md" }
+          if (-not (Test-Path "dist/win-unpacked/resources/bundled-data/china-workdays.json")) { throw "Missing bundled china-workdays.json" }

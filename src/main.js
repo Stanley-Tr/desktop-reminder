@@ -12,6 +12,10 @@ const { TaskOperations } = require('./infrastructure/task-operations');
 const { JsonStore } = require('./infrastructure/json-store');
 const { TrayManager } = require('./infrastructure/tray-manager');
 const { WindowManager } = require('./infrastructure/window-manager');
+const {
+  resolveRuntimePaths,
+  bootstrapPackagedDataDirectory
+} = require('./infrastructure/runtime-paths');
 
 const DEFAULT_SHOW_SHORTCUT = 'CommandOrControl+Alt+R';
 const userDataDirectory = process.env.DESKTOP_REMINDER_USER_DATA_DIR;
@@ -54,7 +58,18 @@ if (!hasSingleInstanceLock) {
   app.whenReady().then(async () => {
     app.setAppUserModelId('com.desktopreminder.app');
 
-    const dataDirectory = resolveDataDirectory();
+    const { dataDirectory, trayIconPath, bundledDataDirectory } = resolveRuntimePaths({
+      isPackaged: app.isPackaged,
+      env: process.env,
+      appRoot: path.join(__dirname, '..'),
+      execPath: process.execPath,
+      resourcesPath: process.resourcesPath
+    });
+    await bootstrapPackagedDataDirectory({
+      isPackaged: app.isPackaged,
+      dataDirectory,
+      bundledDataDirectory
+    });
     const taskDocumentsPath = path.join(dataDirectory, 'tasks');
     reminderService = new ReminderService(
       new TaskDocumentRepository(taskDocumentsPath),
@@ -79,7 +94,7 @@ if (!hasSingleInstanceLock) {
     externalLinkOpener = new ExternalLinkOpener({ command: currentSettings.browser.command });
 
     trayManager = new TrayManager({
-      iconPath: path.join(__dirname, '..', 'assets', 'tray-icon.png'),
+      iconPath: trayIconPath,
       onShowWindow: () => windowManager?.ensureVisible(),
       onEditTaskDocument: openReminderEditor,
       taskDocumentNames: await getTaskDocumentNames(),
@@ -269,13 +284,6 @@ if (!hasSingleInstanceLock) {
     console.error(`Unable to register show shortcut: ${accelerator}`);
     return false;
   }
-}
-
-function resolveDataDirectory() {
-  const configuredDirectory = process.env.DESKTOP_REMINDER_DATA_DIR;
-  return configuredDirectory
-    ? path.resolve(configuredDirectory)
-    : path.join(__dirname, '..', 'data');
 }
 
 function validateView(view) {

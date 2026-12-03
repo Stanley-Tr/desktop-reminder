@@ -1,7 +1,7 @@
 {
   "name": "desktopreminder",
   "version": "1.0.0",
-  "description": "",
+  "description": "Lightweight local-first Windows desktop reminder card backed by Markdown files",
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
@@ -11,14 +11,54 @@
     "hooks:install": "git config --local core.hooksPath .githooks",
     "check": "node scripts/check.cjs && node --test",
     "test:e2e": "playwright test",
-    "test": "npm run check && npm run test:e2e"
+    "test": "npm run check && npm run test:e2e",
+    "dist:dir": "electron-builder --win dir",
+    "dist:win": "electron-builder --win zip"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "type": "commonjs",
+  "build": {
+    "appId": "com.desktopreminder.app",
+    "productName": "Desktop Reminder",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "assets/tray-icon.png",
+        "to": "assets/tray-icon.png"
+      },
+      {
+        "from": "data/reminders.example.md",
+        "to": "bundled-data/reminders.example.md"
+      },
+      {
+        "from": "data/china-workdays.json",
+        "to": "bundled-data/china-workdays.json"
+      }
+    ],
+    "win": {
+      "icon": "assets/app-icon.png",
+      "target": [
+        {
+          "target": "zip",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "artifactName": "Desktop-Reminder-${version}-win-${arch}.${ext}"
+  },
   "devDependencies": {
     "@playwright/test": "1.62.1",
-    "electron": "^43.2.0"
+    "electron": "^43.2.0",
+    "electron-builder": "^26.18.0"
   }
 }
