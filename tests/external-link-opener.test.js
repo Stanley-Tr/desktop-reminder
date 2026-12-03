@@ -96,12 +96,12 @@ test('ExternalLinkOpener expands %VAR% placeholders and resolves relative paths 
   const spawned = [];
   const baseDirectory = path.resolve('/portable-app');
   const expectedRelative = path.resolve(baseDirectory, 'browser/chrome.exe');
-  const expectedEnvPath = path.join('/apps/browser', 'chrome.exe');
+  const expectedEnvPath = 'C:\\Apps\\Browser\\chrome.exe';
 
   const opener = new ExternalLinkOpener({
     command: 'browser/chrome.exe',
     baseDirectory,
-    env: { LocalAppData: '/apps/browser' },
+    env: { LocalAppData: 'C:\\Apps\\Browser' },
     fsApi: {
       stat: async (target) => {
         if (target.includes('%UNKNOWN%')) {
@@ -122,7 +122,7 @@ test('ExternalLinkOpener expands %VAR% placeholders and resolves relative paths 
   await opener.open('https://example.com');
   assert.equal(spawned[0].command, expectedRelative);
 
-  opener.setCommand('%LOCALAPPDATA%/chrome.exe');
+  opener.setCommand('%LOCALAPPDATA%\\chrome.exe');
   await opener.open('https://example.com/2');
   assert.equal(spawned[1].command, expectedEnvPath);
 

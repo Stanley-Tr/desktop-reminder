@@ -64,13 +64,13 @@ test('ExternalEditor expands %VAR% placeholders and resolves relative paths agai
   const spawned = [];
   const baseDirectory = path.resolve('/portable-app');
   const expectedRelative = path.resolve(baseDirectory, 'tools/editor.exe');
-  const expectedEnvPath = path.join('/opt/tools', 'notepad++.exe');
+  const expectedEnvPath = 'C:\\CustomTools\\notepad++.exe';
 
   const editor = new ExternalEditor({
     command: './tools/editor.exe',
     taskDocumentsPath: '/tasks',
     baseDirectory,
-    env: { CustomTools: '/opt/tools' },
+    env: { CustomTools: 'C:\\CustomTools' },
     fsApi: {
       stat: async (target) => {
         checkedPaths.push(target);
@@ -92,7 +92,7 @@ test('ExternalEditor expands %VAR% placeholders and resolves relative paths agai
   await editor.open('work.md');
   assert.equal(spawned[0].command, expectedRelative);
 
-  editor.setCommand('%customtools%/notepad++.exe');
+  editor.setCommand('%customtools%\\notepad++.exe');
   await editor.open('work.md');
   assert.equal(spawned[1].command, expectedEnvPath);
 
