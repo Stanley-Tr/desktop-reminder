@@ -38,3 +38,28 @@ test('keeps bounds that remain partially visible', () => {
   assert.deepEqual(resolveWindowBounds({ x: -300, y: 10, width: 360, height: 480 }, settings, workArea),
     { x: -300, y: 10, width: 360, height: 480 });
 });
+
+test('falls back when saved bounds only leave an ungrabbable sliver on screen', () => {
+  const settings = createDefaultSettings().window;
+
+  assert.deepEqual(resolveWindowBounds({ x: -355, y: 10, width: 360, height: 480 }, settings, workArea),
+    createDefaultBounds(settings, workArea));
+  assert.deepEqual(resolveWindowBounds({ x: 100, y: 1035, width: 360, height: 480 }, settings, workArea),
+    createDefaultBounds(settings, workArea));
+});
+
+test('preserves bounds located on a connected secondary display and falls back when disconnected', () => {
+  const settings = createDefaultSettings().window;
+  const secondaryWorkArea = { x: 1920, y: 0, width: 1920, height: 1040 };
+  const secondaryBounds = { x: 2200, y: 120, width: 360, height: 480 };
+
+  assert.deepEqual(
+    resolveWindowBounds(secondaryBounds, settings, workArea, [workArea, secondaryWorkArea]),
+    secondaryBounds
+  );
+
+  assert.deepEqual(
+    resolveWindowBounds(secondaryBounds, settings, workArea, [workArea]),
+    createDefaultBounds(settings, workArea)
+  );
+});

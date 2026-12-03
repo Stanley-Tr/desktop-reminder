@@ -15,6 +15,15 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+      - name: Verify release tag matches package.json version
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $expectedTag = "v$version"
+          if ($env:GITHUB_REF_NAME -ne $expectedTag) {
+            throw "Git tag '$($env:GITHUB_REF_NAME)' does not match package.json version '$expectedTag'."
+          }
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -22,15 +31,25 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run dist:win
-      - name: Upload portable zip artifact
+      - name: Smoke-verify packaged Windows portable zip (Zero-Trace)
+        shell: pwsh
+        run: |
+          $zip = Get-Item "dist/Desktop-Reminder-*-win-x64.zip" | Select-Object -First 1
+          if (-not $zip) { throw "Missing portable zip in dist/" }
+          node scripts/smoke-packaged-win.cjs --zip $zip.FullName --checksum (Resolve-Path "dist/SHA256SUMS.txt").Path
+      - name: Upload portable zip and checksum artifacts
         uses: actions/upload-artifact@v4
         with:
           name: desktop-reminder-win-x64-portable
-          path: dist/*.zip
+          path: |
+            dist/*.zip
+            dist/SHA256SUMS.txt
           if-no-files-found: error
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/*.zip
+          files: |
+            dist/*.zip
+            dist/SHA256SUMS.txt
           generate_release_notes: true
