@@ -13,7 +13,8 @@
     "test:e2e": "playwright test",
     "test": "npm run check && npm run test:e2e",
     "dist:dir": "electron-builder --win dir",
-    "dist:win": "electron-builder --win zip"
+    "dist:win": "electron-builder --win dir && node scripts/pack-portable-zip.cjs",
+    "smoke:win": "node scripts/smoke-packaged-win.cjs"
   },
   "keywords": [],
   "author": "",
@@ -22,6 +23,7 @@
   "build": {
     "appId": "com.desktopreminder.app",
     "productName": "Desktop Reminder",
+    "afterPack": "scripts/after-pack.cjs",
     "directories": {
       "output": "dist"
     },
@@ -35,26 +37,33 @@
         "to": "assets/tray-icon.png"
       },
       {
+        "from": "assets/tray-icon.ico",
+        "to": "assets/tray-icon.ico"
+      },
+      {
         "from": "data/reminders.example.md",
         "to": "bundled-data/reminders.example.md"
       },
       {
         "from": "data/china-workdays.json",
         "to": "bundled-data/china-workdays.json"
+      },
+      {
+        "from": "data/settings.example.json",
+        "to": "bundled-data/settings.example.json"
       }
     ],
     "win": {
-      "icon": "assets/app-icon.png",
+      "icon": "assets/app-icon.ico",
       "target": [
         {
-          "target": "zip",
+          "target": "dir",
           "arch": [
             "x64"
           ]
         }
       ]
-    },
-    "artifactName": "Desktop-Reminder-${version}-win-${arch}.${ext}"
+    }
   },
   "devDependencies": {
     "@playwright/test": "1.62.1",

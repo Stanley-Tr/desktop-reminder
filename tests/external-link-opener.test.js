@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');
 const os = require('node:os');
+const path = require('node:path');
 const test = require('node:test');
 const { ExternalLinkOpener, DEFAULT_CHROME_PATH } = require('../src/infrastructure/external-link-opener');
 
@@ -89,4 +90,43 @@ test('rejects a directory as the configured browser executable', async () => {
 test('uses the specified Chrome path when no command is provided', () => {
   const opener = new ExternalLinkOpener({ spawnProcess() {} });
   assert.equal(opener.command, DEFAULT_CHROME_PATH);
+});
+
+test('ExternalLinkOpener expands %VAR% placeholders and resolves relative paths against baseDirectory without fallback', async () => {
+  const spawned = [];
+  const baseDirectory = path.resolve('/portable-app');
+  const expectedRelative = path.resolve(baseDirectory, 'browser/chrome.exe');
+  const expectedEnvPath = path.join('/apps/browser', 'chrome.exe');
+
+  const opener = new ExternalLinkOpener({
+    command: 'browser/chrome.exe',
+    baseDirectory,
+    env: { LocalAppData: '/apps/browser' },
+    fsApi: {
+      stat: async (target) => {
+        if (target.includes('%UNKNOWN%')) {
+          throw Object.assign(new Error('not found'), { code: 'ENOENT' });
+        }
+        return { isFile: () => true };
+      }
+    },
+    spawnProcess(command, args) {
+      spawned.push({ command, args });
+      const child = new EventEmitter();
+      child.unref = () => {};
+      queueMicrotask(() => child.emit('spawn'));
+      return child;
+    }
+  });
+
+  await opener.open('https://example.com');
+  assert.equal(spawned[0].command, expectedRelative);
+
+  opener.setCommand('%LOCALAPPDATA%/chrome.exe');
+  await opener.open('https://example.com/2');
+  assert.equal(spawned[1].command, expectedEnvPath);
+
+  opener.setCommand('%UNKNOWN%/chrome.exe');
+  await assert.rejects(opener.checkAvailability(), { code: 'ENOENT' });
+  assert.equal(spawned.length, 2);
 });

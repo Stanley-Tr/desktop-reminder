@@ -58,3 +58,46 @@ test('ExternalEditor rejects directories and spawns regular files with shell: fa
   editor.setCommand('/usr/bin/dir-editor');
   await assert.rejects(editor.open('work.md'), /existing file/);
 });
+
+test('ExternalEditor expands %VAR% placeholders and resolves relative paths against baseDirectory without fallback', async () => {
+  const checkedPaths = [];
+  const spawned = [];
+  const baseDirectory = path.resolve('/portable-app');
+  const expectedRelative = path.resolve(baseDirectory, 'tools/editor.exe');
+  const expectedEnvPath = path.join('/opt/tools', 'notepad++.exe');
+
+  const editor = new ExternalEditor({
+    command: './tools/editor.exe',
+    taskDocumentsPath: '/tasks',
+    baseDirectory,
+    env: { CustomTools: '/opt/tools' },
+    fsApi: {
+      stat: async (target) => {
+        checkedPaths.push(target);
+        if (target.includes('%MISSING%')) {
+          throw Object.assign(new Error('not found'), { code: 'ENOENT' });
+        }
+        return { isFile: () => true };
+      }
+    },
+    spawnProcess: (command, args) => {
+      spawned.push({ command, args });
+      const child = new EventEmitter();
+      child.unref = () => {};
+      queueMicrotask(() => child.emit('spawn'));
+      return child;
+    }
+  });
+
+  await editor.open('work.md');
+  assert.equal(spawned[0].command, expectedRelative);
+
+  editor.setCommand('%customtools%/notepad++.exe');
+  await editor.open('work.md');
+  assert.equal(spawned[1].command, expectedEnvPath);
+
+  editor.setCommand('%MISSING%/notepad++.exe');
+  await assert.rejects(editor.open('work.md'), { code: 'ENOENT' });
+  assert.equal(spawned.length, 2);
+  assert.ok(checkedPaths.some((target) => target.includes('%MISSING%')));
+});

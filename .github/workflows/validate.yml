@@ -10,7 +10,7 @@ permissions:
 jobs:
   test:
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -19,11 +19,11 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
-      - run: npm run dist:dir
-      - name: Verify portable bundle layout
+      - run: npm run dist:win
+      - name: Smoke-verify packaged Windows portable zip (Zero-Trace)
         shell: pwsh
         run: |
-          if (-not (Test-Path "dist/win-unpacked/Desktop Reminder.exe")) { throw "Missing Desktop Reminder.exe" }
-          if (-not (Test-Path "dist/win-unpacked/resources/assets/tray-icon.png")) { throw "Missing unpacked tray-icon.png" }
-          if (-not (Test-Path "dist/win-unpacked/resources/bundled-data/reminders.example.md")) { throw "Missing bundled reminders.example.md" }
-          if (-not (Test-Path "dist/win-unpacked/resources/bundled-data/china-workdays.json")) { throw "Missing bundled china-workdays.json" }
+          $zip = Get-Item "dist/Desktop-Reminder-*-win-x64.zip" | Select-Object -First 1
+          if (-not $zip) { throw "Missing portable zip in dist/" }
+          if (-not (Test-Path "dist/SHA256SUMS.txt")) { throw "Missing dist/SHA256SUMS.txt" }
+          node scripts/smoke-packaged-win.cjs --zip $zip.FullName --checksum (Resolve-Path "dist/SHA256SUMS.txt").Path

@@ -120,7 +120,7 @@ Escape 关闭并恢复触发按钮焦点。Tab 离开菜单，不增加列表导
 
 `emptyState` 可配置的 string 字段为 `activeTitle`、`activeMessage`、`completedTitle`、`completedMessage`、`upcomingTitle`、`upcomingMessage`、`inboxTitle`、`inboxMessage`。
 
-`browser.command` 可设置为浏览器可执行文件路径；缺少 `browser` 或 `browser.command` 时使用默认 Chrome 路径。显式空值或错误类型不会被替换为默认值。浏览器路径不可用时，链接被禁用并显示错误；其他有效设置仍会应用。修正路径并选择 `Reload settings` 后会重新检查并恢复链接。
+`editor.command` 与 `browser.command` 均支持绝对路径、Windows `%环境变量%` 展开（如 `%LOCALAPPDATA%`、`%WINDIR%`）以及相对应用目录的相对路径（未定义的环境变量保持原样并触发路径不存在错误）。缺少 `browser` 或 `browser.command` 时使用默认 Chrome 路径。显式空值或错误类型不会被替换为默认值。浏览器路径不可用时，链接被禁用并显示错误，不回退到其他浏览器；其他有效设置仍会应用。修正路径并选择 `Reload settings` 后会重新检查并恢复链接。
 
 `Reload reminders` 会重新读取 Task Documents 与工作日表，并清除 transient operation error；`Reload settings` 只应用 settings。可恢复错误记录在 `console.error()` 并显示稳定 code。Renderer 不拥有文件、任意 IPC、任意路径或 shell 能力。
 

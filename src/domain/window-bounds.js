@@ -1,4 +1,7 @@
-function resolveWindowBounds(stateWindow, settingsWindow, workArea) {
+const MIN_VISIBLE_WIDTH = 48;
+const MIN_VISIBLE_HEIGHT = 18;
+
+function resolveWindowBounds(stateWindow, settingsWindow, workArea, allWorkAreas = null) {
   validateSettings(settingsWindow);
   validateWorkArea(workArea);
 
@@ -14,7 +17,13 @@ function resolveWindowBounds(stateWindow, settingsWindow, workArea) {
     height: Math.max(stateWindow.height, settingsWindow.minimumHeight)
   };
 
-  return isFullyOffScreen(bounds, workArea) ? defaultBounds : bounds;
+  const validAreas = Array.isArray(allWorkAreas)
+    ? allWorkAreas.filter(isValidWorkArea)
+    : [];
+  const candidateAreas = validAreas.length > 0 ? validAreas : [workArea];
+
+  const isVisibleOnAnyDisplay = candidateAreas.some((area) => hasUsableIntersection(bounds, area));
+  return isVisibleOnAnyDisplay ? bounds : defaultBounds;
 }
 
 function createDefaultBounds(settingsWindow, workArea) {
@@ -42,11 +51,14 @@ function isValidStateWindow(value) {
     && value.height > 0;
 }
 
-function isFullyOffScreen(bounds, workArea) {
-  return bounds.x + bounds.width <= workArea.x
-    || bounds.x >= workArea.x + workArea.width
-    || bounds.y + bounds.height <= workArea.y
-    || bounds.y >= workArea.y + workArea.height;
+function hasUsableIntersection(bounds, workArea) {
+  const overlapWidth = Math.min(bounds.x + bounds.width, workArea.x + workArea.width)
+    - Math.max(bounds.x, workArea.x);
+  const overlapHeight = Math.min(bounds.y + bounds.height, workArea.y + workArea.height)
+    - Math.max(bounds.y, workArea.y);
+  const requiredWidth = Math.min(MIN_VISIBLE_WIDTH, bounds.width, workArea.width);
+  const requiredHeight = Math.min(MIN_VISIBLE_HEIGHT, bounds.height, workArea.height);
+  return overlapWidth >= requiredWidth && overlapHeight >= requiredHeight;
 }
 
 function validateSettings(settingsWindow) {
@@ -60,14 +72,18 @@ function validateSettings(settingsWindow) {
   }
 }
 
+function isValidWorkArea(workArea) {
+  return isObject(workArea)
+    && isFiniteNumber(workArea.x)
+    && isFiniteNumber(workArea.y)
+    && isFiniteNumber(workArea.width)
+    && workArea.width > 0
+    && isFiniteNumber(workArea.height)
+    && workArea.height > 0;
+}
+
 function validateWorkArea(workArea) {
-  if (!isObject(workArea)
-    || !isFiniteNumber(workArea.x)
-    || !isFiniteNumber(workArea.y)
-    || !isFiniteNumber(workArea.width)
-    || workArea.width <= 0
-    || !isFiniteNumber(workArea.height)
-    || workArea.height <= 0) {
+  if (!isValidWorkArea(workArea)) {
     throw new TypeError('Work area must contain positive finite dimensions.');
   }
 }
@@ -81,6 +97,8 @@ function isFiniteNumber(value) {
 }
 
 module.exports = {
+  MIN_VISIBLE_WIDTH,
+  MIN_VISIBLE_HEIGHT,
   createDefaultBounds,
   resolveWindowBounds
 };

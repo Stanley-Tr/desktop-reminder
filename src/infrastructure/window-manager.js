@@ -11,7 +11,9 @@ class WindowManager {
     settings,
     stateStore,
     shouldAllowClose,
-    onCloseRequested
+    onCloseRequested,
+    onRenderProcessGone = null,
+    logger = console
   }) {
     this.htmlPath = htmlPath;
     this.preloadPath = preloadPath;
@@ -19,6 +21,8 @@ class WindowManager {
     this.stateStore = stateStore;
     this.shouldAllowClose = shouldAllowClose;
     this.onCloseRequested = onCloseRequested;
+    this.onRenderProcessGone = onRenderProcessGone;
+    this.logger = logger;
     this.window = null;
     this.saveBoundsTimer = null;
   }
@@ -68,11 +72,15 @@ class WindowManager {
     });
     this.window.webContents.on('console-message', (details) => {
       if (details.level >= 3) {
-        console.error(`Renderer error at ${details.sourceId}:${details.lineNumber}: ${details.message}`);
+        this.logger.error(`Renderer error at ${details.sourceId}:${details.lineNumber}: ${details.message}`);
       }
     });
     this.window.webContents.on('did-fail-load', (_event, errorCode, errorDescription, validatedUrl) => {
-      console.error(`Unable to load renderer at ${validatedUrl}: ${errorCode} ${errorDescription}`);
+      this.logger.error(`Unable to load renderer at ${validatedUrl}: ${errorCode} ${errorDescription}`);
+    });
+    this.window.webContents.on('render-process-gone', (_event, details) => {
+      this.logger.error('Renderer process exited unexpectedly.', details);
+      this.onRenderProcessGone?.(details);
     });
     await this.window.loadFile(this.htmlPath);
 
@@ -117,7 +125,7 @@ class WindowManager {
     try {
       await this.stateStore.write({ window: this.window.getBounds() });
     } catch (error) {
-      console.error('Unable to save window state.', error);
+      this.logger.error('Unable to save window state.', error);
     }
   }
 
@@ -131,13 +139,16 @@ class WindowManager {
 
   async loadBounds() {
     const workArea = screen.getPrimaryDisplay().workArea;
+    const allWorkAreas = typeof screen.getAllDisplays === 'function'
+      ? screen.getAllDisplays().map((display) => display.workArea)
+      : [workArea];
     const defaultBounds = createDefaultBounds(this.settings.window, workArea);
 
     try {
       const state = await this.stateStore.read();
-      return resolveWindowBounds(state.window, this.settings.window, workArea);
+      return resolveWindowBounds(state.window, this.settings.window, workArea, allWorkAreas);
     } catch (error) {
-      console.error('Unable to load window state.', error);
+      this.logger.error('Unable to load window state.', error);
       return defaultBounds;
     }
   }

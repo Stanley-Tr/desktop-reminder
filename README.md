@@ -67,11 +67,12 @@ To build an unzip-and-run Windows x64 portable package locally on Windows:
 npm run dist:win
 ```
 
-This creates `dist/Desktop-Reminder-<version>-win-x64.zip` (no installer). Extract it to any writable folder and run `Desktop Reminder.exe`:
+This creates a single-root archive `dist/Desktop-Reminder-<version>-win-x64.zip` plus `dist/SHA256SUMS.txt` (no installer, pruned to `en-US` and `zh-CN` Chromium locales). Extract it to any writable folder and run `Desktop Reminder.exe`:
 
-- User data is stored right next to `Desktop Reminder.exe` in `data/` (`data/tasks/`, `data/settings.json`, `data/state.json`, `data/china-workdays.json`), or overridden via `DESKTOP_REMINDER_DATA_DIR`.
-- On first launch with no `data/tasks/` directory, the app creates `data/tasks/` and seeds `reminders.md` and `china-workdays.json` from bundled templates without ever overwriting existing user files.
-- GitHub Actions (`.github/workflows/release.yml`) builds the portable `.zip` on Windows when triggered manually (`workflow_dispatch`) or when pushing a `v*` tag (which also publishes a GitHub Release).
+- **Zero-Trace isolation**: User data (`data/tasks/`, `data/settings.json`, `data/state.json`, `data/china-workdays.json`) and Electron runtime state (`data/.runtime/user-data/`, `session-data/`, `crash-dumps/`, rolling `logs/main.log`) stay strictly inside `data/` next to `Desktop Reminder.exe`, with zero writes to `%APPDATA%` or `%LOCALAPPDATA%`. Override the data root via `DESKTOP_REMINDER_DATA_DIR` or `--data-dir=<path>`.
+- **First-run & upgrade safety**: On first launch without `data/tasks/`, the app creates `data/tasks/` and seeds `reminders.md`, `china-workdays.json`, and `settings.example.json` from `resources/bundled-data/`. Existing user files are never overwritten, and missing `china-workdays.json` automatically heals on upgrade / falls back on `ENOENT`.
+- **Portable command paths**: `editor.command` and `browser.command` in `settings.json` support Windows `%VAR%` environment variable expansion (e.g., `%LOCALAPPDATA%`, `%WINDIR%`) and relative paths resolved from the `Desktop Reminder.exe` folder, while preserving strict validation with no silent fallback.
+- **CI verification & release**: `.github/workflows/validate.yml` and `.github/workflows/release.yml` build the portable `.zip` on `windows-latest` and run `scripts/smoke-packaged-win.cjs` against the extracted `Desktop Reminder.exe` to verify Zero-Trace `%APPDATA%` isolation, locale pruning, checksum integrity, and unwritable-directory exit handling. Pushing a matching `v<version>` tag publishes both the `.zip` and `SHA256SUMS.txt` to GitHub Releases.
 
 ## Reminder Format
 

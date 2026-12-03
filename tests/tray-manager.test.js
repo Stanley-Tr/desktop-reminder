@@ -112,3 +112,35 @@ for (const [state, expectedAction] of [
     }
   });
 }
+
+test('tray create catches initialization errors and returns false without throwing', () => {
+  const errors = [];
+  const originalSetToolTip = FakeTray.prototype.setToolTip;
+  FakeTray.prototype.setToolTip = () => {
+    throw new Error('tray shell unavailable');
+  };
+  try {
+    const manager = new TrayManager({
+      iconPath: 'missing.ico',
+      onShowWindow: mock.fn(),
+      taskDocumentNames: ['work.md'],
+      onEditTaskDocument: mock.fn(),
+      onChangeView: mock.fn(),
+      onReloadReminders: mock.fn(),
+      onReloadSettings: mock.fn(),
+      onExit: mock.fn(),
+      logger: {
+        error(message, error) {
+          errors.push({ message, error });
+        }
+      }
+    });
+
+    assert.equal(manager.create(), false);
+    assert.equal(manager.tray, null);
+    assert.equal(errors.length, 1);
+    assert.match(errors[0].error.message, /tray shell unavailable/);
+  } finally {
+    FakeTray.prototype.setToolTip = originalSetToolTip;
+  }
+});

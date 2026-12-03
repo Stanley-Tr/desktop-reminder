@@ -9,7 +9,8 @@ class TrayManager {
     onChangeView,
     onReloadReminders,
     onReloadSettings,
-    onExit
+    onExit,
+    logger = console
   }) {
     this.iconPath = iconPath;
     this.onShowWindow = onShowWindow;
@@ -19,15 +20,23 @@ class TrayManager {
     this.onReloadReminders = onReloadReminders;
     this.onReloadSettings = onReloadSettings;
     this.onExit = onExit;
+    this.logger = logger;
     this.tray = null;
     this.view = 'active';
   }
 
   create() {
-    this.tray = new Tray(this.iconPath);
-    this.tray.setToolTip('Desktop Reminder');
-    this.tray.on('double-click', this.onShowWindow);
-    this.tray.setContextMenu(this.createMenu());
+    try {
+      this.tray = new Tray(this.iconPath);
+      this.tray.setToolTip('Desktop Reminder');
+      this.tray.on('double-click', this.onShowWindow);
+      this.tray.setContextMenu(this.createMenu());
+      return true;
+    } catch (error) {
+      this.tray = null;
+      this.logger.error('Unable to initialize system tray icon.', error);
+      return false;
+    }
   }
 
   showWindowContextMenu(window) {

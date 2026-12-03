@@ -31,6 +31,20 @@ test('China workday schedule repository reads a JSON date array', async () => {
   });
 });
 
+test('China workday schedule repository falls back only on ENOENT and still surfaces malformed user JSON', async () => {
+  await withTemporaryDirectory(async (directory) => {
+    const userPath = path.join(directory, 'china-workdays.json');
+    const fallbackPath = path.join(directory, 'bundled-workdays.json');
+    await fs.writeFile(fallbackPath, '["2026-08-18"]', 'utf8');
+
+    const repo = new ChinaWorkdayScheduleRepository(userPath, { fallbackFilePath: fallbackPath });
+    assert.deepEqual(await repo.read(), ['2026-08-18']);
+
+    await fs.writeFile(userPath, '{invalid json', 'utf8');
+    await assert.rejects(repo.read(), SyntaxError);
+  });
+});
+
 test('task document repository reads only direct Markdown files in deterministic codepoint order and isolates file failures', async (t) => {
   await withTemporaryDirectory(async (directory) => {
     await fs.writeFile(path.join(directory, '工作.md'), '- [ ] First', 'utf8');
